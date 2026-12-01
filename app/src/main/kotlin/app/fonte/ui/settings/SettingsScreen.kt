@@ -75,7 +75,7 @@ fun SettingsScreen(nav: Navigator) {
                     val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open the file")
                     out.use { it.write(app.library.export().toByteArray()) }
                 }
-                "Exported ${app.store.apps.size} apps"
+                app.store.apps.size.let { if (it == 1) "Exported 1 app" else "Exported $it apps" }
             } catch (e: Exception) {
                 Library.userText(e, "Export failed")
             }

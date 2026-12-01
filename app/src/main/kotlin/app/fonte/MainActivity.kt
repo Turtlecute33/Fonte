@@ -18,7 +18,6 @@ import app.fonte.source.Links
 import app.fonte.ui.DonatePrompt
 import app.fonte.ui.nav.AppNav
 import app.fonte.ui.nav.Navigator
-import app.fonte.ui.nav.Route
 import app.fonte.ui.theme.FonteTheme
 import kotlinx.coroutines.launch
 
@@ -68,7 +67,6 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(2048) ?: return
         nav.home()
-        nav.go(Route.Home)
         nav.sharedLink = Links.firstUrl(text) ?: text.trim()
     }
 

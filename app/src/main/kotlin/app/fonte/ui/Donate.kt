@@ -3,6 +3,7 @@ package app.fonte.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -64,7 +65,7 @@ private object Donate {
     /** True when the card is due. It then sets the next card at once, so that Back or a closed app also waits 90 days. */
     fun claim(context: Context): Boolean {
         val now = System.currentTimeMillis()
-        val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime }.getOrDefault(now)
+        val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).firstInstallTime }.getOrDefault(now)
         if (now < prefs(context).getLong(NEXT, installed + FIRST_DAYS * DAY_MS)) return false
         snooze(context, LATER_DAYS)
         return true

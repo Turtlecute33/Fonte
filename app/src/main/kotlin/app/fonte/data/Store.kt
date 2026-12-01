@@ -162,6 +162,7 @@ class Store(dir: File, private val scope: CoroutineScope) {
         }
 
         private fun Release.json() = JSONObject().put("tag", tag).put("version", version).put("code", code).put("date", date)
+            .put("codes", JSONArray(codes))
             .put("notes", notes).put("page", page)
             .put("assets", JSONArray(assets.map { JSONObject().put("name", it.name).put("url", it.url).put("size", it.size).put("sha256", it.sha256).put("api", it.api) }))
 
@@ -169,6 +170,7 @@ class Store(dir: File, private val scope: CoroutineScope) {
             tag = getString("tag"),
             version = getString("version"),
             code = long("code"),
+            codes = optJSONArray("codes")?.let { a -> List(a.length()) { a.getLong(it) } }.orEmpty(),
             date = long("date"),
             notes = optString("notes"),
             page = str("page"),

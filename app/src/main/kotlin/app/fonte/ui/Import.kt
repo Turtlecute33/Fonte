@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** The file types that the import picker shows: an Obtainium export can have any of them. */
 internal val IMPORT_TYPES = arrayOf("application/json", "text/*", "application/octet-stream")
@@ -18,7 +19,10 @@ internal val IMPORT_TYPES = arrayOf("application/json", "text/*", "application/o
  */
 internal suspend fun importFile(context: Context, uri: Uri, app: FonteApp): String = try {
     val text = withContext(Dispatchers.IO) {
-        context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_IMPORT).decodeToString() } ?: ""
+        // One byte more shows a file that is too large: a cut file would read as "not an export".
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_IMPORT + 1) } ?: ByteArray(0)
+        if (bytes.size > MAX_IMPORT) throw IOException("The file is larger than 2 MB")
+        bytes.decodeToString()
     }
     val r = app.library.import(text)
     // Reads the releases of the new entries, after a check that runs; on in the app scope when the screen goes. No

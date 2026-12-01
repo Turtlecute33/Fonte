@@ -84,6 +84,16 @@ class VersionsTest {
         // F-Droid: version codes decide.
         assertTrue(Versions.hasUpdate(app("1.1", code = 11), 10, "1.1"))
         assertFalse(Versions.hasUpdate(app("1.1", code = 11), 12, "1.0"))
+        // One build per ABI. AnkiDroid: the arm64 build of 2.25.3 has a higher code than the lowest code of 2.25.4.
+        val anki = app("2.25.4", code = 22504300).let { it.copy(latest = it.latest?.copy(codes = listOf(225043004, 225043002, 22504300))) }
+        assertTrue(Versions.hasUpdate(anki, 225033002, "2.25.3"))
+        assertFalse(Versions.hasUpdate(anki, 225043002, "2.25.4"))
+        assertTrue(Versions.hasUpdate(anki, 22503300, "2.25.3"))
+        assertFalse(Versions.hasUpdate(anki, 225053002, "2.25.5"))
+        // The ABI as the first digit (Flutter): a newer build from another source is between the codes.
+        val flutter = app("2.0", code = 1102).let { it.copy(latest = it.latest?.copy(codes = listOf(4102, 2102, 1102))) }
+        assertTrue(Versions.hasUpdate(flutter, 2099, "1.9"))
+        assertFalse(Versions.hasUpdate(flutter, 2103, "3.0"))
         // Installed through Fonte: the tag decides while the version code is the one Fonte installed.
         assertFalse(Versions.hasUpdate(app("build-77", installedTag = "build-77", installedCode = 5), 5, "77"))
         assertTrue(Versions.hasUpdate(app("build-78", installedTag = "build-77", installedCode = 5), 5, "77"))

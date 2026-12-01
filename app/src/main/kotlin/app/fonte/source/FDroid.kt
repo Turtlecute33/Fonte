@@ -47,6 +47,7 @@ object FDroid : SourceApi {
             tag = chosen.first,
             version = chosen.first,
             code = group.minOf { it.second },
+            codes = if (group.size > 1) group.map { it.second } else emptyList(),
             page = page,
             assets = ordered.map { (_, code) -> Asset("${pkg}_$code.apk", "$base/repo/${pkg}_$code.apk") },
         )

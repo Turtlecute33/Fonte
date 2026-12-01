@@ -104,7 +104,7 @@ class TransferTest {
     private val fromRepo = tracked.copy(id = repo.id, source = repo, packageName = "org.example.app")
 
     @Test fun storeRoundTrip() {
-        val d = Data(listOf(tracked.copy(installError = "Refused"), fromRepo), Settings(background = false, intervalHours = 12, autoInstall = false, unmeteredOnly = true))
+        val d = Data(listOf(tracked.copy(installError = "Refused"), fromRepo.copy(latest = tracked.latest?.copy(code = 10, codes = listOf(11, 10)))), Settings(background = false, intervalHours = 12, autoInstall = false, unmeteredOnly = true))
         assertEquals(d, Store.decode(JSONObject(Store.encode(d).toString())))
     }
 
@@ -162,5 +162,8 @@ class TransferTest {
         assertEquals(setOf("arm64-v8a", "x86_64"), ZipAbis.fromTail(tail, bytes.size.toLong()))
         assertNull(ZipAbis.fromTail(bytes.copyOfRange(bytes.size - 100, bytes.size), bytes.size.toLong()))
         assertEquals(12345L, ZipAbis.totalFromContentRange("bytes 100-199/12345"))
+        assertEquals("arm64-v8a", ZipAbis.abi("lib/arm64-v8a/libx.so"))
+        // A directory entry and a file with no ABI folder are no native code.
+        for (n in listOf("lib/", "lib/arm64-v8a/", "lib/notes.txt", "assets/lib/x86/libx.so", "classes.dex")) assertNull(ZipAbis.abi(n), n)
     }
 }

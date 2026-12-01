@@ -169,7 +169,7 @@ fun HomeScreen(nav: Navigator) {
                         // Pull to refresh is only a gesture: TalkBack and Switch Access get the same check as an action.
                         modifier = Modifier.semantics {
                             if (!checking) customActions = listOf(
-                                CustomAccessibilityAction("Check for updates") { whenOnline { scope.launch { app.library.checkAll() } }; true },
+                                CustomAccessibilityAction("Check for updates") { whenOnline { app.scope.launch { app.library.checkAll() } }; true },
                             )
                         },
                     )
@@ -185,7 +185,8 @@ fun HomeScreen(nav: Navigator) {
                 ExtendedFloatingActionButton(
                     onClick = { adding = true },
                     expanded = atTop,
-                    icon = { Icon(Icons.Add, contentDescription = null) },
+                    // The button clears the semantics of its text: the icon carries the name for TalkBack.
+                    icon = { Icon(Icons.Add, contentDescription = "Add app") },
                     text = { Text("Add app") },
                 )
             }
@@ -222,7 +223,8 @@ fun HomeScreen(nav: Navigator) {
                             TextButton(onClick = {
                                 whenOnline {
                                     haptic.confirm()
-                                    updates.forEach { app.installer.start(it.app.id) }
+                                    // Fonte last: its install ends this process.
+                                    updates.sortedBy { Library.isSelf(it.app) }.forEach { app.installer.start(it.app.id) }
                                 }
                             }) { Text("Update all") }
                         }
@@ -324,7 +326,7 @@ private fun InstallPermission(context: Context) {
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
                 },
                 shapes = ButtonDefaults.shapes(),
             ) { Text("Allow") }

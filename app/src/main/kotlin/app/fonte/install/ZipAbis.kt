@@ -37,11 +37,17 @@ object ZipAbis {
             val commentLen = b.getShort(p + 32).toInt() and 0xffff
             if (p + 46 + nameLen > tail.size) return null
             val name = String(tail, p + 46, nameLen, Charsets.UTF_8)
-            if (name.startsWith("lib/")) name.split('/').getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { abis += it }
+            abi(name)?.let { abis += it }
             p += 46 + nameLen + extraLen + commentLen
         }
         return abis
     }
+
+    /**
+     * The ABI of a native library entry ("lib/<abi>/<file>"), or null. A directory entry ("lib/") or another file
+     * below "lib/" is no native code: it must not make an APK look like a build for another processor.
+     */
+    fun abi(entry: String): String? = entry.split('/').takeIf { it.size == 3 && it[0] == "lib" && it[1].isNotEmpty() && it[2].isNotEmpty() }?.get(1)
 
     /** The total size from a Content-Range header ("bytes 100-199/12345"). */
     fun totalFromContentRange(header: String?): Long? = header?.substringAfterLast('/')?.trim()?.toLongOrNull()

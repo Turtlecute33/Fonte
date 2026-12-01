@@ -149,6 +149,9 @@ class Installer(
     /** True when a session was committed; its result clears the task. */
     private suspend fun run(appId: String, file: File, background: Boolean): Boolean {
         val app = store.app(appId) ?: return false
+        // A session from an earlier process still waits until the app is not in use: no second download. Its wait
+        // ends with a commit, or [onWait] gives it up.
+        if (background && app.packageName != null && sessionWaits(app.packageName)) return false
         val release = app.latest ?: throw IOException("No release to install")
         val archive = fetch(appId, release, file)
 
@@ -284,9 +287,17 @@ class Installer(
 
     /** True when the APK has no native code, or native code for one of this device's ABIs. */
     private fun fits(file: File): Boolean = ZipFile(file).use { zip ->
-        val abis = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") }
-            .mapNotNull { it.split('/').getOrNull(1) }.toSet()
+        val abis = zip.entries().asSequence().mapNotNull { ZipAbis.abi(it.name) }.toSet()
         abis.isEmpty() || abis.any { it in Build.SUPPORTED_ABIS }
+    }
+
+    /**
+     * True when a session for [pkg] can still wait for install constraints: no wait is longer than [WAIT_MS]. An older
+     * session is one that a stopped process left behind; [commit] gives it up.
+     */
+    private fun sessionWaits(pkg: String): Boolean {
+        val now = System.currentTimeMillis()
+        return installer.mySessions.any { it.appPackageName == pkg && now - it.createdMillis < WAIT_MS }
     }
 
     private fun commit(file: File, archive: Archive, tag: String, appId: String, pin: String, background: Boolean, waits: Boolean): Int {
@@ -412,7 +423,9 @@ class Installer(
     /**
      * A wait for install constraints ended: commits the session when the app is not in use, is still in the list, and
      * may still update in the background, and the session is of the latest release. A removal, a settings change or
-     * a newer release after the download stops it (review T-M1). Else the session goes. A session that a newer install gave up ([commit]) is gone already: nothing changes then.
+     * a newer release after the download stops it (review T-M1). Else the session goes; after a wait with the app in
+     * use to its end, the release is also refused for background runs. A session that a newer install gave up
+     * ([commit]) is gone already: nothing changes then.
      */
     private suspend fun onWait(intent: Intent) {
         val appId = intent.getStringExtra(EXTRA_APP) ?: return
@@ -436,6 +449,9 @@ class Installer(
             ok
         } ?: return
         Log.i(TAG, "Wait of session $sessionId ended: met $met, allowed $allowed, committed $committed")
+        // The app was in use for the whole wait (an app with a foreground service always is). Background runs do not
+        // download this release again; the next one lists it as an update for the user to install.
+        if (!met && allowed) refuse(appId, tag)
         if (!committed && _tasks.value[appId] is Task.Waiting) clear(appId)
     }
 

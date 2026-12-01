@@ -140,11 +140,14 @@ class FonteApp : Application() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
-            addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+            // Not "fully removed": an uninstall that keeps the app's data does not send it.
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                // An update also sends "removed": the "replaced" that follows reads the new version.
+                if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
                 val pkg = intent.data?.schemeSpecificPart ?: return
                 if (pkg in trackedPackages()) scope.launch(Dispatchers.IO) { packages.refresh(pkg) }
             }
@@ -200,14 +203,14 @@ class FonteApp : Application() {
                 Versions.hasUpdate(app, info.versionCode, info.versionName)
             }
         }.sortedBy { it.packageName == packageName } // Last: the install of Fonte itself ends this process.
-        val unmetered = withContext(Dispatchers.IO) { unmetered(network) }
-        // The settings and the entry as they are before each install: the user can turn installs off or remove an app
-        // while an earlier app installs (review T-M1). A release that a background install refused or sent to the
-        // user does not download again (review CRITIC-2).
+        // The settings, the entry and the network as they are before each install: the user can turn installs off or
+        // remove an app while an earlier app installs (review T-M1), and the phone can leave the Wi-Fi. A release that
+        // a background install refused or sent to the user does not download again (review CRITIC-2).
         val left = updates.filter { a ->
             val s = store.settings
             val app = store.app(a.id) ?: return@filter false
-            val install = s.autoInstall && (!s.unmeteredOnly || unmetered) && app.autoUpdate && app.latest?.tag != app.refusedTag
+            val install = s.autoInstall && app.autoUpdate && app.latest?.tag != app.refusedTag &&
+                (!s.unmeteredOnly || withContext(Dispatchers.IO) { unmetered(network) })
             !(install && installer.install(app.id, background = true))
         }
         notifier.updatesAvailable(left.map { it.name })

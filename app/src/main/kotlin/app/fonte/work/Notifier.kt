@@ -35,7 +35,9 @@ class Notifier(private val context: Context) {
     fun updatesAvailable(names: List<String>) {
         if (names.isEmpty()) return nm.cancel(TAG_UPDATES, 0)
         val title = if (names.size == 1) "Update for ${names[0]}" else "${names.size} updates"
-        post(TAG_UPDATES, 0, builder(UPDATES).setContentTitle(title).setContentText(names.joinToString(", ")).setContentIntent(openApp()))
+        val text = names.joinToString(", ")
+        // The big text shows a list of names that is longer than one line.
+        post(TAG_UPDATES, 0, builder(UPDATES).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(openApp()))
     }
 
     /** After a change in the app: [updatesAvailable], but only while that notification shows. One that the user removed stays away. */

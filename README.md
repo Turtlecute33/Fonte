@@ -97,6 +97,8 @@ And also:
 - No cookies, no HTTP cache, and a User-Agent with no device data. Fonte sends back the ETag of
   the last answer of each source, so that a source with no change answers "not modified". A source
   can use the ETag to see that two checks come from the same phone.
+- Fonte keeps connection data in its private storage: the hosts that support HTTP/3, so that the
+  first request after a restart is fast. This data is not in a backup.
 - The clipboard is read only when you tap Paste, and when you save a GitHub token: if the
   clipboard holds the token, Fonte clears it.
 - Notifications do not show on a locked phone that has a screen lock, and do not go to a watch or a
@@ -142,7 +144,9 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
 - **F-Droid and IzzyOnDroid**: the version code of the suggested version (with pre-releases on, the
   highest one). Fonte reads the small per-package API, not the multi-megabyte index. For apps with
   one build per ABI, a ranged request reads only the ZIP directory of each build, to find the
-  build for this device before the download. The per-package API has no signature, so Fonte
+  build for this device before the download. The version codes of these builds have no common
+  order: between the lowest and the highest code, the version name tells if there is an update.
+  The per-package API has no signature, so Fonte
   trusts its HTTPS answer. The pinned certificate and the version code protect the APK: a hostile
   server can only hide updates. At a first install, it can offer an older version that a signed
   index lists.

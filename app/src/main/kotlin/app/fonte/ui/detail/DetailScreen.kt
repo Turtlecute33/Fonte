@@ -167,14 +167,17 @@ fun DetailScreen(id: String, nav: Navigator) {
             // The app scope: the check after an option change runs on when the screen goes.
             item { SectionTitle("Options") }
             item {
+                // An F-Droid repo gives the APK for this device: there is no file name to choose by.
+                val filters = t.source.packageName == null
+                val count = if (filters) 3 else 2
                 Column {
-                    SwitchItem(0, 3, "Include pre-releases", t.prerelease, { v -> app.scope.launch { app.library.setOptions(id, v, t.apkFilter, t.autoUpdate) } })
+                    SwitchItem(0, count, "Include pre-releases", t.prerelease, { v -> app.scope.launch { app.library.setOptions(id, v, t.apkFilter, t.autoUpdate) } })
                     SwitchItem(
-                        1, 3, "Update automatically", t.autoUpdate,
+                        1, count, "Update automatically", t.autoUpdate,
                         { v -> app.scope.launch { app.library.setOptions(id, t.prerelease, t.apkFilter, v) } },
                         subtitle = "In the background, when the app is not in use",
                     )
-                    GroupItem(2, 3, onClick = { editingFilter = true }) {
+                    if (filters) GroupItem(2, count, onClick = { editingFilter = true }) {
                         ItemRow("APK name filter", t.apkFilter.ifEmpty { "Automatic: the build for this device" })
                     }
                 }
@@ -338,12 +341,12 @@ private fun Actions(row: Row) {
                     onClick = { haptic.confirm(); app.installer.start(t.id) },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Update to ${latest.version}", maxLines = 1) }
+                ) { Text("Update to ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 installed == null && latest != null -> Button(
                     onClick = { haptic.confirm(); app.installer.start(t.id) },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Install ${latest.version}", maxLines = 1) }
+                ) { Text("Install ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 launch != null -> FilledTonalButton(
                     onClick = { runCatching { context.startActivity(launch) } },
                     shapes = ButtonDefaults.shapes(),

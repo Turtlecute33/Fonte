@@ -197,10 +197,12 @@ class SourcesTest {
         val r = FDroid.parse(json, "p.q", "https://f-droid.org", prerelease = false, page = null)!!
         assertEquals("1.0", r.version)
         assertEquals(101, r.code)
+        assertEquals(listOf(103L, 102L, 101L), r.codes)
         assertEquals(listOf("p.q_102.apk", "p.q_103.apk", "p.q_101.apk"), r.assets.map { it.name })
         assertEquals("https://f-droid.org/repo/p.q_102.apk", r.assets.first().url)
         val beta = FDroid.parse(json, "p.q", "https://f-droid.org", prerelease = true, page = null)!!
         assertEquals("2.0", beta.version)
+        assertEquals(emptyList(), beta.codes)
         assertNull(FDroid.parse("""{"packages":[]}""", "p.q", "https://f-droid.org", false, null))
     }
 

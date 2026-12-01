@@ -7,8 +7,16 @@ object Versions {
     /** Is [latest][TrackedApp.latest] newer than what is installed ([code], [name])? */
     fun hasUpdate(app: TrackedApp, code: Long, name: String): Boolean {
         val latest = app.latest ?: return false
-        // F-Droid repos give version codes: an exact answer.
-        latest.code?.let { return code < it }
+        // F-Droid repos give version codes: an exact answer. With one build per ABI, each build has its own code, and
+        // no rule orders the codes of two ABIs (AnkiDroid: 22503300 and 225033001 are the same version). So only a
+        // code below all of them, above all of them, or equal to one of them is exact; between them, the name decides.
+        latest.code?.let { lowest ->
+            return when {
+                code < lowest -> true
+                code >= (latest.codes.maxOrNull() ?: lowest) || code in latest.codes -> false
+                else -> compare(latest.version, name) > 0
+            }
+        }
         // Installed through Fonte and not changed since: the release tag is exact. A release of an older branch is no
         // update (Review SOURCES-2).
         if (app.installedTag != null && app.installedCode == code) {

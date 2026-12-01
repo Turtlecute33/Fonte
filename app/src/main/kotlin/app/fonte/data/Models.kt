@@ -77,6 +77,8 @@ data class Release(
     val page: String? = null,
     /** APKs that fit this device, best first. Never empty. */
     val assets: List<Asset>,
+    /** F-Droid and IzzyOnDroid: the version codes of all ABI builds of this version, when there is more than one. */
+    val codes: List<Long> = emptyList(),
 )
 
 data class TrackedApp(

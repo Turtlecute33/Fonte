@@ -66,7 +66,7 @@ class Packages(context: Context) {
         return info
     }
 
-    fun label(pkg: String): String? = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+    fun label(pkg: String): String? = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))).toString() }.getOrNull()
 
     /** The app's icon (launcher shape) at [px] pixels, or null. Off the main thread. */
     fun icon(pkg: String, px: Int): Bitmap? = runCatching {
