@@ -84,6 +84,7 @@ fun DetailScreen(id: String, nav: Navigator) {
     val app = context.app
     val haptic = LocalHapticFeedback.current
     val rows by app.rows.collectAsStateWithLifecycle()
+    val data by app.store.state.collectAsStateWithLifecycle()
     val row = rows.firstOrNull { it.app.id == id }
     if (row == null) {
         LaunchedEffect(Unit) { nav.back() }
@@ -171,10 +172,13 @@ fun DetailScreen(id: String, nav: Navigator) {
                 val count = if (filters) 3 else 2
                 Column {
                     SwitchItem(0, count, "Include pre-releases", t.prerelease, { v -> app.scope.launch { app.library.setOptions(id, v, t.apkFilter, t.autoUpdate) } })
+                    // The per-app switch can only block: an automatic install also needs both global settings.
+                    val allowed = data.settings.background && data.settings.autoInstall
                     SwitchItem(
                         1, count, "Update automatically", t.autoUpdate,
                         { v -> app.scope.launch { app.library.setOptions(id, t.prerelease, t.apkFilter, v) } },
-                        subtitle = "In the background, when the app is not in use",
+                        subtitle = if (allowed) "In the background, when the app is not in use" else "Off in Settings",
+                        enabled = allowed,
                     )
                     if (filters) GroupItem(2, count, onClick = { editingFilter = true }) {
                         ItemRow("APK name filter", t.apkFilter.ifEmpty { "Automatic: the build for this device" })
