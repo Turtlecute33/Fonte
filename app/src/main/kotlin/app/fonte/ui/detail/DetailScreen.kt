@@ -94,7 +94,6 @@ fun DetailScreen(id: String, nav: Navigator) {
     LaunchedEffect(Unit) { app.installer.messages.collect { snackbar.showSnackbar(it) } }
     var removing by rememberSaveable { mutableStateOf(false) }
     var editingFilter by rememberSaveable { mutableStateOf(false) }
-    var resettingPin by rememberSaveable { mutableStateOf(false) }
     var allNotes by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -184,7 +183,7 @@ fun DetailScreen(id: String, nav: Navigator) {
             }
 
             item { SectionTitle("Security") }
-            item { Security(row, onReset = { resettingPin = true }) }
+            item { Security(row) }
 
             // Fonte's own entry stays: it is how Fonte updates itself.
             if (!Library.isSelf(t)) item {
@@ -200,25 +199,6 @@ fun DetailScreen(id: String, nav: Navigator) {
     if (editingFilter) FilterDialog(t.apkFilter, onDismiss = { editingFilter = false }) { f ->
         editingFilter = false
         app.scope.launch { app.library.setOptions(id, t.prerelease, f, t.autoUpdate) }
-    }
-    if (resettingPin) {
-        AlertDialog(
-            onDismissRequest = { resettingPin = false },
-            title = { Text("Forget the certificate?") },
-            text = {
-                Text(
-                    "Fonte then accepts the signing key of the next APK it installs. Do this only when the developer " +
-                        "announced a new key and the app is not installed.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    resettingPin = false
-                    app.library.resetPin(id)
-                }) { Text("Forget") }
-            },
-            dismissButton = { TextButton(onClick = { resettingPin = false }) { Text("Cancel") } },
-        )
     }
     if (removing) {
         var uninstall by rememberSaveable { mutableStateOf(false) }
@@ -365,7 +345,7 @@ private fun Actions(row: Row) {
 }
 
 @Composable
-private fun Security(row: Row, onReset: () -> Unit) {
+private fun Security(row: Row) {
     val context = LocalContext.current
     val t = row.app
     val cert = t.cert
@@ -374,7 +354,7 @@ private fun Security(row: Row, onReset: () -> Unit) {
             if (pkg == context.packageName) "Fonte" else withContext(Dispatchers.IO) { context.app.packages.label(pkg) ?: pkg }
         }
     }
-    val count = 1 + (if (row.installed != null) 1 else 0) + (if (cert != null) 1 else 0)
+    val count = if (row.installed != null) 2 else 1
     Column {
         GroupItem(0, count) {
             ItemRow(
@@ -388,11 +368,6 @@ private fun Security(row: Row, onReset: () -> Unit) {
             }
         }
         if (row.installed != null) GroupItem(1, count) { ItemRow("Installed by", installer ?: "Unknown") }
-        if (cert != null) {
-            GroupItem(count - 1, count, onClick = onReset) {
-                ItemRow("Forget the certificate", "Only after a key change that the developer announced")
-            }
-        }
     }
 }
 

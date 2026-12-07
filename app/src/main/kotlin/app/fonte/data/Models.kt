@@ -106,7 +106,7 @@ data class TrackedApp(
     val refusedTag: String? = null,
     /**
      * Why the last install failed. A check removes it, but not while the latest release is the refused one
-     * ([refusedTag]): then a new release, an install or a pin reset removes it.
+     * ([refusedTag]): then a new release or an install removes it.
      */
     val installError: String? = null,
 ) {

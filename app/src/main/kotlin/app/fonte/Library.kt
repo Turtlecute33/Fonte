@@ -218,9 +218,6 @@ class Library(private val store: Store, private val packages: Packages, private 
 
     fun remove(id: String) = store.update { d -> d.copy(apps = d.apps.filter { it.id != id }) }
 
-    /** Forgets the pinned certificate: the next install pins the certificate of the APK it installs. */
-    fun resetPin(id: String) = store.updateApp(id) { it.copy(cert = null, refusedTag = null, installError = null) }
-
     companion object {
         private const val TAG = "FonteLibrary"
         private const val PARALLEL = 8

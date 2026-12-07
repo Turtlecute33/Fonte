@@ -57,7 +57,9 @@ Before Fonte installs an APK, the APK must:
 - be a valid, signed APK with native code (if any) for this device;
 - keep the package name that the app had before;
 - be signed with the pinned certificate. Fonte pins the certificate at the first install, or when
-  it adopts an app that is installed already. A key rotation (APK signature scheme v3) is followed;
+  it adopts an app that is installed already. A key rotation (APK signature scheme v3) is followed.
+  For a new key with no rotation, remove the app from Fonte with *Also uninstall the app*, then add
+  it again;
 - at the first install from F-Droid or IzzyOnDroid, be in the repo's signed index. Fonte checks the
   index with the repo key that the F-Droid client also uses.
 
