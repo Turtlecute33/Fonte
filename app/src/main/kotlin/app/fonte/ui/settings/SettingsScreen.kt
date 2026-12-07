@@ -94,7 +94,7 @@ fun SettingsScreen(nav: Navigator) {
                 .verticalScroll(rememberScrollState()).padding(bottom = 32.dp + padding.calculateBottomPadding()),
         ) {
             SectionTitle("Updates")
-            val count = if (s.background) 4 else 1
+            val count = if (s.background) 3 else 1
             SwitchItem(0, count, "Check in the background", s.background, { v ->
                 set { it.copy(background = v) }
                 if (v && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -118,14 +118,44 @@ fun SettingsScreen(nav: Navigator) {
                         }
                     }
                 }
-                SwitchItem(
-                    2, count, "Install automatically", s.autoInstall, { v -> set { it.copy(autoInstall = v) } },
-                    subtitle = "When the app is not in use. Apps that another store installed ask once.",
-                )
-                SwitchItem(
-                    3, count, "Download only on unmetered networks", s.unmeteredOnly, { v -> set { it.copy(unmeteredOnly = v) } },
-                    subtitle = "For automatic installs. Checks use any network.",
-                )
+                GroupItem(2, count) {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+                        Text("Install automatically", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "When the app is not in use. Unmetered: Wi-Fi and other networks with no data limit. " +
+                                "Apps that another store installed ask once.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        // The two stored flags give the three choices. With Never, the network choice stays for later.
+                        val choice = when {
+                            !s.autoInstall -> 0
+                            s.unmeteredOnly -> 1
+                            else -> 2
+                        }
+                        val labels = listOf("Never", "Unmetered", "Always")
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            labels.forEachIndexed { i, label ->
+                                SegmentedButton(
+                                    selected = choice == i,
+                                    onClick = {
+                                        set {
+                                            when (i) {
+                                                0 -> it.copy(autoInstall = false)
+                                                1 -> it.copy(autoInstall = true, unmeteredOnly = true)
+                                                else -> it.copy(autoInstall = true, unmeteredOnly = false)
+                                            }
+                                        }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(i, labels.size),
+                                    // No check mark: with it, "Unmetered" does not fit in a third of a narrow phone.
+                                    icon = {},
+                                ) { Text(label) }
+                            }
+                        }
+                    }
+                }
             }
 
             SectionTitle("GitHub")
