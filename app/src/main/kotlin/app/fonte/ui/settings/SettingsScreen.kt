@@ -180,10 +180,7 @@ fun SettingsScreen(nav: Navigator) {
             }
 
             SectionTitle("About")
-            GroupItem(0, 2) { ItemRow("Fonte ${BuildConfig.VERSION_NAME}", "No tracking, no analytics, no account. GPL-3.0.") }
-            GroupItem(1, 2, onClick = { openLink(context, "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens") }) {
-                ItemRow("About GitHub tokens", "docs.github.com")
-            }
+            GroupItem(0, 1) { ItemRow("Fonte ${BuildConfig.VERSION_NAME}", "No tracking, no analytics, no account. GPL-3.0.") }
 
             SectionTitle("Support")
             GroupItem(0, 3, onClick = { openLink(context, DONATE_URL) }) {

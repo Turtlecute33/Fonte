@@ -104,7 +104,11 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
                 Spacer(Modifier.width(8.dp))
                 Text("Create token on GitHub")
             }
-            Spacer(Modifier.height(20.dp))
+            // If GitHub changes its form and the steps above go out of date, its own guide is still correct.
+            TextButton(onClick = { openLink(context, GUIDE) }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
+                Text("GitHub's guide to tokens")
+            }
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it.trim() },
@@ -191,6 +195,9 @@ private val PRIVATE_STEPS = listOf(
     "At *Permissions*, *Contents* must be *Read-only*. GitHub adds *Metadata* (read-only). Add no other permissions.",
     "Tap *Generate token*. Copy the token and paste it below.",
 )
+
+private const val GUIDE = "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/" +
+    "managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token"
 
 /** GitHub's form for a new fine-grained token, filled in through its template parameters. */
 private fun tokenForm(private: Boolean): String = buildString {
