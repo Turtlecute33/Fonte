@@ -194,7 +194,7 @@ private val PRIVATE_STEPS = listOf(
 
 /** GitHub's form for a new fine-grained token, filled in through its template parameters. */
 private fun tokenForm(private: Boolean): String = buildString {
-    append("https://github.com/settings/personal-access-tokens/new?name=Fonte&expires_in=366&description=")
+    append("https://github.com/settings/personal-access-tokens/new?name=Fonte&expires_in=365&description=")
     append(Uri.encode("Fonte: reads releases to update apps"))
     if (private) append("&contents=read")
 }
