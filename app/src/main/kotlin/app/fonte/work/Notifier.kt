@@ -70,9 +70,10 @@ class Notifier(private val context: Context) {
 
     fun cancelConfirm(sessionId: Int) = nm.cancel(TAG_PROMPT, sessionId)
 
-    fun installed(name: String, version: String?) {
+    /** A tap opens the page of [appId], with its release notes. */
+    fun installed(appId: String, name: String, version: String?) {
         val text = if (version.isNullOrEmpty()) name else "$name $version"
-        post(TAG_INSTALLED, name.hashCode(), builder(INSTALLED).setContentTitle("Updated").setContentText(text).setContentIntent(openApp()).setAutoCancel(true))
+        post(TAG_INSTALLED, name.hashCode(), builder(INSTALLED).setContentTitle("Updated").setContentText(text).setContentIntent(openPage(appId)).setAutoCancel(true))
     }
 
     /** The progress of an install that the user started, for [DownloadJob]. */
@@ -102,19 +103,34 @@ class Notifier(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Through the alias [OPEN_APP]. The identifier gives each app its own PendingIntent, so the extras stay apart. */
+    private fun openPage(appId: String) = PendingIntent.getActivity(
+        context,
+        0,
+        Intent().setClassName(context, OPEN_APP).setIdentifier(appId).putExtra(EXTRA_APP, appId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun post(tag: String, id: Int, builder: Notification.Builder) {
         if (nm.areNotificationsEnabled()) nm.notify(tag, id, builder.build())
     }
 
-    private companion object {
-        const val UPDATES = "updates"
-        const val PROMPTS = "prompts"
-        const val INSTALLED = "installed"
-        const val DOWNLOADS = "downloads"
-        const val TOKEN = "token"
-        const val TAG_UPDATES = "updates"
-        const val TAG_PROMPT = "prompt"
-        const val TAG_INSTALLED = "installed"
-        const val TAG_TOKEN = "token"
+    companion object {
+        /**
+         * The non-exported alias of MainActivity for a tap on [installed]. Only Fonte can start it, so MainActivity
+         * reads [EXTRA_APP] only from it. The name comes from the namespace: debug builds use the same name.
+         */
+        const val OPEN_APP = "app.fonte.OpenApp"
+        const val EXTRA_APP = "app.fonte.app"
+        private const val UPDATES = "updates"
+        private const val PROMPTS = "prompts"
+        private const val INSTALLED = "installed"
+        private const val DOWNLOADS = "downloads"
+        private const val TOKEN = "token"
+        private const val TAG_UPDATES = "updates"
+        private const val TAG_PROMPT = "prompt"
+        private const val TAG_INSTALLED = "installed"
+        private const val TAG_TOKEN = "token"
     }
 }

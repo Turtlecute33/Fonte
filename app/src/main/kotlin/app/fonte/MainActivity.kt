@@ -18,7 +18,9 @@ import app.fonte.source.Links
 import app.fonte.ui.DonatePrompt
 import app.fonte.ui.nav.AppNav
 import app.fonte.ui.nav.Navigator
+import app.fonte.ui.nav.Route
 import app.fonte.ui.theme.FonteTheme
+import app.fonte.work.Notifier
 import kotlinx.coroutines.launch
 
 /** The only activity. Starts the system install prompts while it is visible. */
@@ -31,7 +33,7 @@ class MainActivity : ComponentActivity() {
         // No other app can draw over the Install and Remove buttons (needs the HIDE_OVERLAY_WINDOWS permission).
         window.setHideOverlayWindows(true)
         keepSplashUntilReady()
-        if (savedInstanceState == null) takeSharedLink(intent)
+        if (savedInstanceState == null) take(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.installer.confirmations.collect { runCatching { startActivity(it) } }
@@ -49,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeSharedLink(intent)
+        take(intent)
     }
 
     override fun onStart() {
@@ -62,8 +64,17 @@ class MainActivity : ComponentActivity() {
         app.onBackground()
     }
 
-    /** A link shared from another app (a browser) opens the add sheet. Only the text is read. */
-    private fun takeSharedLink(intent: Intent?) {
+    /**
+     * A link shared from another app (a browser) opens the add sheet. Only the text is read. A tap on an "Updated"
+     * notification opens the page of that app: only through the alias, because this activity is exported.
+     */
+    private fun take(intent: Intent?) {
+        if (intent?.component?.className == Notifier.OPEN_APP) {
+            val id = intent.getStringExtra(Notifier.EXTRA_APP) ?: return
+            nav.home()
+            nav.go(Route.Detail(id))
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(2048) ?: return
         nav.home()

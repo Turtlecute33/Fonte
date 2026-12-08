@@ -401,7 +401,7 @@ class Installer(
                     label,
                 )
                 clear(appId)
-                if (background) notifier.installed(name, info?.versionName)
+                if (background) notifier.installed(appId, name, info?.versionName)
             }
             else -> {
                 notifier.cancelConfirm(sessionId)

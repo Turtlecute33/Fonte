@@ -85,9 +85,11 @@ fun DetailScreen(id: String, nav: Navigator) {
     val haptic = LocalHapticFeedback.current
     val rows by app.rows.collectAsStateWithLifecycle()
     val data by app.store.state.collectAsStateWithLifecycle()
+    val ready by app.ready.collectAsStateWithLifecycle()
     val row = rows.firstOrNull { it.app.id == id }
     if (row == null) {
-        LaunchedEffect(Unit) { nav.back() }
+        // The app was removed. A notification tap at a cold start opens this page before the list is read: wait.
+        if (ready && app.store.app(id) == null) LaunchedEffect(Unit) { nav.back() }
         return
     }
     val t = row.app

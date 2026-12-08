@@ -37,7 +37,7 @@ run on GrapheneOS with "Restrict dynamic code loading" (memory and storage) on.
 - **Background updates**: a check every 3, 6, 12 or 24 hours. Apps that Fonte installed update
   silently while you do not use them. Apps that another store installed ask you once, through a
   notification. You choose when these installs occur: never, only on an unmetered network such as
-  Wi-Fi (the default), or always.
+  Wi-Fi (the default), or always. Tap the "Updated" notification to see the release notes.
 - **Fast checks**: HTTP/3 and HTTP/2, all apps at the same time, and a source with no change
   answers with an empty "not modified" reply.
 - **Updates itself**: Fonte is always in its own list and updates like the other apps.

@@ -52,6 +52,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Internal entry for a tap on an "Updated" notification: opens the page of that app. Not exported, so
+             other apps cannot use it; MainActivity reads the app id only from this alias. -->
+        <activity-alias
+            android:name=".OpenApp"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
         <receiver
             android:name=".install.InstallReceiver"
             android:exported="false" />
