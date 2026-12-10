@@ -128,6 +128,12 @@ cc154a2b16d1b2021f233724054934162bf2980e161672640a6e0f388c36ffa4
 Compare it with the output of `apksigner verify --print-certs <file>.apk`, or use AppVerifier.
 Do not install an APK with a different certificate.
 
+Google Play Protect can warn that Fonte is harmful. The probable cause is that Fonte installs and
+updates other apps, also in the background, and that its signing key is new. If you see the
+warning, compare the SHA-256 of your APK with the one in the release notes, and check the
+certificate as above. If the two values are correct, the APK is the official one, and you can
+select *Install anyway*.
+
 After the first start, allow Fonte to install apps when Android asks.
 
 ## Build
@@ -156,7 +162,9 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
 - **Other F-Droid repos**: the signed index (v2). Fonte takes the highest version code with native
   code for this device (or none). A version in a release channel, such as Beta, counts only with
   pre-releases on. When the digest of the index in `entry.jar` is the same as at the last check,
-  nothing changed. Repos with only the old index (v1) are not supported.
+  nothing changed. Repos with only the old index (v1) are not supported. Fonte does not keep the
+  date of the index. Thus a hostile repo server can give an older signed index: it can hide
+  updates, or offer an older version at a first install.
 - **GitHub, GitLab, Codeberg, Forgejo and Gitea**: the 10 newest releases in one request. Fonte takes
   the newest one with an APK for this device. An older stable release with a higher version number
   wins over a newer stable release: a fix of an older branch does not hide a newer version. Drafts
