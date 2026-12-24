@@ -25,6 +25,9 @@ class LibraryTest {
         assertFalse(Library.skipOnForeground(app(SourceKind.GitHub, fresh), hasToken = true, now))
         assertFalse(Library.skipOnForeground(app(SourceKind.GitLab, fresh), hasToken = false, now))
         assertFalse(Library.skipOnForeground(app(SourceKind.FDroid, fresh), hasToken = false, now))
+        // A failed check is not fresh. "No APK" is the result of a good check.
+        assertFalse(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = "GitHub limit reached"), hasToken = false, now))
+        assertTrue(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = Library.NO_APK), hasToken = false, now))
     }
 
     @Test fun checkKeepsTheReasonOfARefusedInstall() {

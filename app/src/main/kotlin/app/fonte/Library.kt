@@ -47,7 +47,9 @@ class Library(private val store: Store, private val packages: Packages, private 
         try {
             withContext(Dispatchers.IO) {
                 val limit = Semaphore(PARALLEL)
-                coroutineScope { store.apps.filterNot(skip).map { app -> async { limit.withPermit { check(app.id) } } }.awaitAll() }
+                // A new order each time. With no token GitHub allows 60 requests an hour: in a fixed order the same
+                // apps use them each time, and the apps after them never get a check.
+                coroutineScope { store.apps.filterNot(skip).shuffled().map { app -> async { limit.withPermit { check(app.id) } } }.awaitAll() }
             }
         } finally {
             _checking.value = false
@@ -235,11 +237,11 @@ class Library(private val store: Store, private val packages: Packages, private 
 
         /**
          * With no token, the automatic check when Fonte comes to the front leaves out GitHub apps checked in the last
-         * hour: then each GitHub request, also a 304, uses 1 of 60 requests an hour. Pull-to-refresh and the
-         * background job check all apps.
+         * hour: then each GitHub request, also a 304, uses 1 of 60 requests an hour. An app whose last check failed
+         * is not left out: the error can be gone. Pull-to-refresh and the background job check all apps.
          */
         fun skipOnForeground(app: TrackedApp, hasToken: Boolean, now: Long): Boolean =
-            !hasToken && app.source.kind == SourceKind.GitHub && now - app.checkedAt < GITHUB_FRESH_MS
+            !hasToken && app.source.kind == SourceKind.GitHub && now - app.checkedAt < GITHUB_FRESH_MS && (app.error == null || app.error == NO_APK)
 
         /**
          * The install error of [app] after a check that gave [latest]. An error that a new download can pass (no
