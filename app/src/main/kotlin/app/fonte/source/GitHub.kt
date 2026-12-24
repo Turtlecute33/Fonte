@@ -107,8 +107,9 @@ object GitHub : SourceApi {
      */
     private suspend fun releases(app: TrackedApp, ctx: Ctx, token: String?, path: String = FIRST, etag: Boolean = true): Http.Response {
         val headers = buildMap {
+            // No X-GitHub-Api-Version: GitHub answers 410 to a version that it retired, and an old Fonte could then
+            // not update itself. With no header GitHub uses its oldest supported version.
             put("Accept", "application/vnd.github+json")
-            put("X-GitHub-Api-Version", "2022-11-28")
             token?.let { put(Http.AUTHORIZATION, "Bearer $it") }
             if (path == FIRST && etag) Sources.etagFor(app)?.let { put("If-None-Match", it) }
         }
