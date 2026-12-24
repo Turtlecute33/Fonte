@@ -143,6 +143,8 @@ class Installer(
         synchronized(_tasks) {
             if (_tasks.value[appId].let { it != null && (background || it.busy) }) return true
             _tasks.update { it + (appId to Task.Downloading(0, 0)) }
+            // From now on the result of an older session is not for this task ([onStatus]).
+            sessions[appId] = 0
         }
         val file = File(dir, "${Packages.sha256(appId.toByteArray()).take(16)}.apk")
         var committed = false
@@ -159,7 +161,11 @@ class Installer(
             false
         } finally {
             file.delete()
-            if (!committed) clear(appId)
+            if (!committed) {
+                // Only the 0 of this run: a later failure of an older session that still waits must count again.
+                sessions.remove(appId, 0)
+                clear(appId)
+            }
         }
     }
 
