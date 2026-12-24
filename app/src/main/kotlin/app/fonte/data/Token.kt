@@ -38,10 +38,12 @@ class Token(dir: File, private val vault: Vault) {
                     null
                 } catch (e: Exception) {
                     Log.w(TAG, "Token unreadable: ${e.javaClass.simpleName}")
-                    // Settings asks for a new token. The file stays: the error can be temporary (Review STORAGE-4).
+                    // Settings asks for a new token. The file stays, and the next call reads it again: the error
+                    // can be temporary, such as a Keystore that is busy (Review STORAGE-4).
                     _isSet.value = false
-                    null
+                    return null
                 }
+                _isSet.value = cached != null
                 // A refusal of an older token (the process stopped in [set]) does not count.
                 val kept = runCatching { Refusal.decode(refusedFile.readFully().decodeToString(), cached) }.getOrNull()
                 if (kept == null) keep(null) else refusal = kept
