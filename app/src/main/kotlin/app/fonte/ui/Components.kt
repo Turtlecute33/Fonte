@@ -233,6 +233,15 @@ fun copy(context: Context, label: String, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
+/**
+ * The text on the clipboard, at most [max] characters. Only text, or a web link that a browser copied as a URI: a
+ * content URI of another app is not opened (the platform would read its whole stream on this thread).
+ */
+fun paste(context: Context, max: Int = 2048): String? =
+    context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        ?.let { item -> item.text ?: item.uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString() }
+        ?.take(max)?.toString()?.trim()
+
 /** Opens a web page. Only https: a link that a server sends cannot open a deep link into another app. */
 fun openLink(context: Context, url: String) {
     val uri = Uri.parse(url).normalizeScheme()

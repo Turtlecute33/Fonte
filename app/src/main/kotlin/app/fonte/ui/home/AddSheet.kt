@@ -1,6 +1,5 @@
 package app.fonte.ui.home
 
-import android.content.ClipboardManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,9 +53,11 @@ import app.fonte.Library
 import app.fonte.app
 import app.fonte.data.TrackedApp
 import app.fonte.source.Apks
+import app.fonte.source.Links
 import app.fonte.ui.FILTER_ERROR
 import app.fonte.ui.Icons
 import app.fonte.ui.ItemRow
+import app.fonte.ui.paste
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -131,9 +132,9 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                 supportingText = error?.let { { Text(it) } },
                 trailingIcon = {
                     IconButton(onClick = {
-                        val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
-                        clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()?.let {
-                            link = it
+                        paste(context)?.let {
+                            // The link that Add uses, as for a shared text: the field must not show another one.
+                            link = Links.firstUrl(it) ?: it
                             error = null
                             choices = emptyList()
                         }

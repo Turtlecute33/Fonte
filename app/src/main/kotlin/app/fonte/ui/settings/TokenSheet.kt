@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
 import app.fonte.ui.Icons
 import app.fonte.ui.openLink
+import app.fonte.ui.paste
 
 /**
  * The GitHub token: a guide to make a fine-grained token with the least access, and the field to save it. The
@@ -127,8 +128,7 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
                     IconButton(onClick = {
                         // The token does not stay on the clipboard after Paste (Review STORAGE-6).
                         val cm = context.getSystemService(ClipboardManager::class.java)
-                        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
-                            ?.let { value = it; if (TOKEN.matches(it)) cm.clearPrimaryClip() }
+                        paste(context)?.let { value = it; if (TOKEN.matches(it)) cm.clearPrimaryClip() }
                     }) { Icon(Icons.Paste, contentDescription = "Paste") }
                 },
                 modifier = Modifier.fillMaxWidth(),
