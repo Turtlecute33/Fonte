@@ -33,7 +33,7 @@ object Transfer {
     /** A pin in the stored form (SHA-256 digests, comma-separated), or null. */
     fun cert(text: String?): String? = text?.trim()?.lowercase()?.takeIf(CERT::matches)
 
-    /** Throws [org.json.JSONException] when [text] is no app list, also when deep nesting overflows the stack. */
+    /** Throws [org.json.JSONException] when [text] is no app list, also when it overflows the stack or fills the heap. */
     fun parse(text: String): List<Entry> = try {
         when (val root = JSONTokener(text).nextValue()) {
             is JSONArray -> obtainium(root)
@@ -44,9 +44,9 @@ object Transfer {
             }
             else -> throw org.json.JSONException("No apps in this file")
         }
-    } catch (_: StackOverflowError) {
-        // Platform org.json has no depth limit.
-        throw org.json.JSONException("Nested too deep")
+    } catch (_: VirtualMachineError) {
+        // Platform org.json has no depth limit, and it needs many times the size of the text in memory.
+        throw org.json.JSONException("Nested too deep or too large")
     }
 
     private fun obtainium(apps: JSONArray): List<Entry> = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }.mapNotNull { o ->

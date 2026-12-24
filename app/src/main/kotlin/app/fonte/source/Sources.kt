@@ -63,13 +63,14 @@ object Sources {
     }
 
     /**
-     * Checks [app] at its source. Platform org.json has no depth limit: a deeply nested answer from a self-hosted
-     * server overflows the stack. That error becomes a parser error, so that the callers show it on the entry.
+     * Checks [app] at its source. Platform org.json has no depth limit and needs many times the size of the answer in
+     * memory: a deeply nested answer from a self-hosted server overflows the stack, and a wide one fills the heap.
+     * Both errors become a parser error, so that the callers show it on the entry and the process stays.
      */
     suspend fun check(app: TrackedApp, ctx: Ctx): Check = try {
         api(app.source.kind).check(app, ctx)
-    } catch (_: StackOverflowError) {
-        throw JSONException("Nested too deep")
+    } catch (_: VirtualMachineError) {
+        throw JSONException("Nested too deep or too large")
     }
 
     /**

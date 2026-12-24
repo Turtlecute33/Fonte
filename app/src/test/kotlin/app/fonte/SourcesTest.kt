@@ -137,12 +137,14 @@ class SourcesTest {
         assertNull((GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) as Check.Found).release)
     }
 
-    /** The JVM org.json has a depth limit and the platform one does not, so the fake throws the error itself. */
-    @Test fun aStackOverflowIsAParserError() = runTest {
-        val http = object : HttpGet {
-            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response = throw StackOverflowError()
+    /** The JVM org.json has a depth limit and the platform one does not, so the fake throws the errors itself. */
+    @Test fun aStackOverflowOrAFullHeapIsAParserError() = runTest {
+        for (error in listOf(StackOverflowError(), OutOfMemoryError())) {
+            val http = object : HttpGet {
+                override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response = throw error
+            }
+            assertIs<JSONException>(runCatching { Sources.check(app(SourceKind.Forgejo, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) }.exceptionOrNull())
         }
-        assertIs<JSONException>(runCatching { Sources.check(app(SourceKind.Forgejo, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) }.exceptionOrNull())
     }
 
     @Test fun fdroidRepoPicksTheHighestCodeForThisDevice() {
