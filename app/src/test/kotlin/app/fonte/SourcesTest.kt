@@ -146,6 +146,58 @@ class SourcesTest {
         assertNull((GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) as Check.Found).release)
     }
 
+    /** SD Maid SE: the stable releases have "rc" in the title. GitHub marks one as latest, and that mark wins. */
+    @Test fun githubTakesTheReleaseMarkedLatestAlsoWithAPreReleaseTitle() = runTest {
+        val apk = """"assets":[{"name":"app.apk","size":1,"browser_download_url":"https://g/a.apk"}]"""
+        val page = (1..Sources.PAGE).joinToString(",", "[", "]") { """{"tag_name":"v1.$it.0-rc0","name":"v1.$it.0-rc0","prerelease":false,$apk}""" }
+        val http = object : HttpGet {
+            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int) = Http.Response(
+                200, url, emptyMap(),
+                (if (url.endsWith("/releases/latest")) """{"tag_name":"v1.10.0-rc0","name":"v1.10.0-rc0","prerelease":false,$apk}""" else page).toByteArray(),
+            )
+        }
+        assertEquals("v1.10.0-rc0", (GitHub.check(app(SourceKind.GitHub, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) as Check.Found).release?.tag)
+    }
+
+    /** A repository with many products: the app's APK is in no release of the first page. */
+    @Test fun githubReadsMoreReleasesWhenAFullPageHasNoApk() = runTest {
+        fun release(tag: String, file: String) = """{"tag_name":"$tag","assets":[{"name":"$file","size":1,"browser_download_url":"https://g/$tag"}]}"""
+        val others = (1..Sources.PAGE).map { release("cli-v$it", "cli.zip") }
+        val urls = ArrayList<String>()
+        val http = object : HttpGet {
+            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response {
+                urls += url.substringAfterLast('/')
+                val list = if (url.endsWith("per_page=50")) others + release("app-v2", "app.apk") else others
+                return Http.Response(200, url, emptyMap(), list.joinToString(",", "[", "]").toByteArray())
+            }
+        }
+        assertEquals("app-v2", (GitHub.check(app(SourceKind.GitHub, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) as Check.Found).release?.tag)
+        assertEquals(listOf("releases?per_page=10", "releases?per_page=50"), urls)
+    }
+
+    /** An organization can refuse a good token by policy: 403, also for a public repository that needs no token. */
+    @Test fun githubReadsAPublicRepositoryWithoutATokenThatItsOrganizationRefuses() = runTest {
+        val body = """[{"tag_name":"v1","assets":[{"name":"a.apk","browser_download_url":"https://g/a.apk","url":"https://api.github.com/repos/o/r/releases/assets/7"}]}]"""
+        var private = false
+        val http = object : HttpGet {
+            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response = when {
+                Http.AUTHORIZATION in headers -> Http.Response(403, url, mapOf("x-ratelimit-remaining" to listOf("4999")), ByteArray(0))
+                private -> Http.Response(404, url, emptyMap(), ByteArray(0))
+                else -> Http.Response(200, url, emptyMap(), body.toByteArray())
+            }
+        }
+        var refused = false
+        val ctx = Ctx(lazyOf(http), { "t" }, abis, noIndex, tokenRefused = { refused = true })
+        val release = (GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) as Check.Found).release
+        assertEquals("v1", release?.tag)
+        // The token stays in use for other repositories, and the download sends no token either.
+        assertTrue(!refused)
+        assertNull(release?.assets?.single()?.api)
+        // A private repository of that organization shows the refusal, not "not found".
+        private = true
+        assertEquals("GitHub refused the request (HTTP 403)", runCatching { GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) }.exceptionOrNull()?.message)
+    }
+
     /** The JVM org.json has a depth limit and the platform one does not, so the fake throws the errors itself. */
     @Test fun aStackOverflowOrAFullHeapIsAParserError() = runTest {
         for (error in listOf(StackOverflowError(), OutOfMemoryError())) {

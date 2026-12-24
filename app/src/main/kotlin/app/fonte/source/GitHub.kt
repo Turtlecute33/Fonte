@@ -19,7 +19,10 @@ import java.util.Date
  * GitHub publishes a SHA-256 digest for each asset; the download is checked against it.
  * A repository can publish more pre-releases than [Sources.PAGE] between two stable releases (Brave: nightly and beta
  * builds). When the page holds only pre-releases and the app takes none, the release that GitHub marks as latest
- * (never a draft or a pre-release) comes from one more request.
+ * (never a draft or a pre-release) comes from one more request. When a full page has no APK for the app (a repository
+ * with many products), one more request reads the newest 50 releases.
+ * An organization can refuse a good token by policy (403, also for its public repositories): such a repository is
+ * read with no token, and the token stays in use for the others.
  * A release whose title names a pre-release channel is a pre-release also without the flag: Brave does not mark all
  * of its "Nightly" releases.
  */
@@ -34,10 +37,20 @@ object GitHub : SourceApi {
         var token = ctx.githubToken()
         if (now < blockedUntil && token == blockedFor) throw limitError(blockedUntil)
         var r = releases(app, ctx, token)
+        // True when this repository refuses a token that GitHub accepts: its organization has a policy against it.
+        var open = false
         if (r.code == 401 && token != null) {
             ctx.tokenRefused(token)
             token = null
             r = releases(app, ctx, null)
+        } else if (r.code == 403 && token != null && !limited(r)) {
+            // Only a full answer counts: with no token, a private repository answers 404, which would hide the cause.
+            val plain = releases(app, ctx, null, etag = false)
+            if (plain.code == 200) {
+                r = plain
+                token = null
+                open = true
+            }
         }
         when (r.code) {
             304 -> return Check.Same
@@ -47,14 +60,24 @@ object GitHub : SourceApi {
         val raws = parse(r.text)
         var release = Sources.pick(raws, app, ctx.abis)
         if (release == null && !app.prerelease && raws.size >= Sources.PAGE && raws.all { it.prerelease }) {
-            val latest = releases(app, ctx, token, latest = true)
-            // 404: the repository has no stable release.
-            if (latest.code == 200) release = Sources.pick(listOf(raw(JSONObject(latest.text))), app, ctx.abis)
+            val latest = releases(app, ctx, token, LATEST)
+            // 404: the repository has no stable release. GitHub never marks a pre-release as latest, so for this one
+            // answer its mark wins over a title that names a pre-release channel.
+            if (latest.code == 200) release = Sources.pick(listOf(raw(JSONObject(latest.text)).copy(prerelease = false)), app, ctx.abis)
             else if (latest.code != 404) fail(latest, token, now)
         }
-        // The ETag is the one of the list: while the list does not change, the release from /latest holds too.
+        // A repository with many products can fill the page with releases that have no APK for this app.
+        if (release == null && raws.size >= Sources.PAGE) {
+            val more = releases(app, ctx, token, MORE)
+            if (more.code == 200) release = Sources.pick(parse(more.text), app, ctx.abis) else fail(more, token, now)
+        }
+        // The API URL of a file needs the token, which this repository refuses: the download uses the browser URL.
+        if (open) release = release?.let { it.copy(assets = it.assets.map { a -> a.copy(api = null) }) }
+        // The ETag is the one of the list: while the list does not change, the release from the other requests holds too.
         return Check.Found(release, r.header("ETag"))
     }
+
+    private fun limited(r: Http.Response) = r.header("x-ratelimit-remaining") == "0" || r.header("retry-after") != null
 
     private fun fail(r: Http.Response, token: String?, now: Long): Nothing = when (r.code) {
         // GitHub answers 404, not 403, for a private repository that the request may not read.
@@ -62,7 +85,7 @@ object GitHub : SourceApi {
             if (token == null) "Not found on GitHub. A private repository needs a token in Settings."
             else "Not found on GitHub. For a private repository, the token needs read access to Contents.",
         )
-        403, 429 -> if (r.header("x-ratelimit-remaining") == "0" || r.header("retry-after") != null) {
+        403, 429 -> if (limited(r)) {
             blockedFor = token
             // retry-after first: a secondary limit is short. Max. 1 h, the device clock can be wrong (Review NETWORK-2).
             blockedUntil = (r.header("retry-after")?.toLongOrNull()?.let { now + it * 1000 }
@@ -74,15 +97,21 @@ object GitHub : SourceApi {
         else -> Sources.fail(r, "GitHub")
     }
 
-    /** The newest [Sources.PAGE] releases, with the stored ETag; with [latest], only the release that GitHub marks as latest. */
-    private suspend fun releases(app: TrackedApp, ctx: Ctx, token: String?, latest: Boolean = false): Http.Response {
+    private const val FIRST = "releases?per_page=${Sources.PAGE}"
+    private const val LATEST = "releases/latest"
+    private const val MORE = "releases?per_page=50"
+
+    /**
+     * [FIRST]: the newest [Sources.PAGE] releases, with the stored ETag when [etag]. [LATEST]: only the release that
+     * GitHub marks as latest. [MORE]: a longer list.
+     */
+    private suspend fun releases(app: TrackedApp, ctx: Ctx, token: String?, path: String = FIRST, etag: Boolean = true): Http.Response {
         val headers = buildMap {
             put("Accept", "application/vnd.github+json")
             put("X-GitHub-Api-Version", "2022-11-28")
             token?.let { put(Http.AUTHORIZATION, "Bearer $it") }
-            if (!latest) Sources.etagFor(app)?.let { put("If-None-Match", it) }
+            if (path == FIRST && etag) Sources.etagFor(app)?.let { put("If-None-Match", it) }
         }
-        val path = if (latest) "releases/latest" else "releases?per_page=${Sources.PAGE}"
         return ctx.http.get("https://api.github.com/repos/${app.source.path}/$path", headers)
     }
 
