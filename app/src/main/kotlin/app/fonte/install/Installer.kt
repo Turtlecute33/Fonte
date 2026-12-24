@@ -467,9 +467,9 @@ class Installer(
     }
 
     /**
-     * A wait for install constraints ended: commits the session when the app is not in use, is still in the list, and
-     * may still update in the background, and the session is of the latest release. A removal, a settings change or
-     * a newer release after the download stops it (review T-M1). Else the session goes; after a wait with the app in
+     * A wait for install constraints ended: commits the session when the app is not in use, is still in the list, is
+     * still installed with an older version, and may still update in the background, and the session is of the latest
+     * release. A removal, a settings change or a newer release after the download stops it (review T-M1). Else the session goes; after a wait with the app in
      * use to its end, the release is also refused for background runs. A session that a newer install gave up
      * ([commit]) is gone already: nothing changes then.
      */
@@ -481,14 +481,17 @@ class Installer(
         store.awaitLoaded()
         val app = store.app(appId)
         val tag = intent.getStringExtra(EXTRA_TAG).orEmpty()
-        val allowed = app != null && app.autoUpdate && store.settings.autoInstall && app.latest?.tag == tag
+        val allowed = app != null && app.autoUpdate && store.settings.background && store.settings.autoInstall && app.latest?.tag == tag
         val committed = withContext(Dispatchers.IO) {
             val pi = installer
             // Gone: a newer install gave it up, and the task is of that install.
-            if (pi.getSessionInfo(sessionId) == null) return@withContext null
+            val session = pi.getSessionInfo(sessionId) ?: return@withContext null
             val code = intent.getLongExtra(EXTRA_CODE, 0)
             val pin = intent.getStringExtra(EXTRA_CERT).orEmpty()
-            val ok = met && allowed && runCatching {
+            // The version gate again: the wait can be a day long. An app that was removed in that time gets no
+            // install prompt, and one that another installer updated is not installed a second time.
+            val older = session.appPackageName?.let(packages::info)?.let { it.versionCode < code } == true
+            val ok = met && allowed && older && runCatching {
                 pi.openSession(sessionId).use { it.commit(sender(sessionId, null, appId, tag, code, pin, background = true)) }
             }.onFailure { Log.w(TAG, "Commit after the wait failed: ${it.javaClass.simpleName}") }.isSuccess
             if (!ok) runCatching { pi.abandonSession(sessionId) }
