@@ -12,10 +12,6 @@ class Navigator : ViewModel() {
 
     val backStack: List<Route> get() = stack
 
-    /** True after [back] on the last route: the activity should finish. */
-    var finished by mutableStateOf(false)
-        private set
-
     /** A link shared to the app; the home screen opens the add sheet with it. */
     var sharedLink by mutableStateOf<String?>(null)
 
@@ -25,8 +21,9 @@ class Navigator : ViewModel() {
         if (index < 0) stack += route else stack.removeRange(index + 1, stack.size)
     }
 
+    /** Does nothing on the last route: a second fast tap on a Back arrow must not close the app. System back leaves it. */
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else finished = true
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
     fun home() = stack.removeRange(1, stack.size)
