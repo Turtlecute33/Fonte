@@ -219,6 +219,26 @@ class SourcesTest {
         assertNull(Repo.pick(listOf(v(14, listOf("x86_64"))), prerelease = false, abis, "https://r", sdk = 35))
     }
 
+    /** Codeberg: a beta with no pre-release flag, and a list that has only pre-releases. */
+    @Test fun forgejoReadsThePreReleaseFromTheTitleAndAsksForStableReleases() = runTest {
+        fun release(tag: String, title: String) = """{"tag_name":"$tag","name":"$title","prerelease":false,"assets":[{"name":"a.apk","size":1,"browser_download_url":"https://c/$tag.apk"}]}"""
+        var body = "[${release("v2.0", "2.0 beta 1")},${release("v1.9", "1.9")}]"
+        val urls = ArrayList<String>()
+        val http = object : HttpGet {
+            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response {
+                urls += url.substringAfter("releases")
+                return Http.Response(200, url, emptyMap(), body.toByteArray())
+            }
+        }
+        val ctx = Ctx(lazyOf(http), { null }, abis, noIndex)
+        assertEquals("v1.9", (Forgejo.check(app(SourceKind.Forgejo, "o/r"), ctx) as Check.Found).release?.tag)
+        assertEquals("v2.0", (Forgejo.check(app(SourceKind.Forgejo, "o/r", prerelease = true), ctx) as Check.Found).release?.tag)
+        assertEquals(listOf("?limit=10&pre-release=false", "?limit=10"), urls)
+        // A project that publishes only betas with no flag still gives its newest release.
+        body = "[${release("v2.0", "2.0 beta 2")},${release("v1.9", "2.0 beta 1")}]"
+        assertEquals("v2.0", (Forgejo.check(app(SourceKind.Forgejo, "o/r"), ctx) as Check.Found).release?.tag)
+    }
+
     @Test fun forgejo() {
         val json = """[{"tag_name":"0.95.1","draft":false,"prerelease":false,"published_at":"2026-10-09T11:04:35+02:00","body":"",
           "assets":[{"name":"banglejs-0.95.1.apk","size":5,"browser_download_url":"https://codeberg.org/b.apk"},{"name":"gadgetbridge-0.95.1.apk","size":6,"browser_download_url":"https://codeberg.org/g.apk"}]}]"""
