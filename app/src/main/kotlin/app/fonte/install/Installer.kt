@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import app.fonte.Library
 import app.fonte.data.Asset
@@ -331,12 +332,14 @@ class Installer(
     }
 
     /**
-     * True when a session for [pkg] can still wait for install constraints: no wait is longer than [WAIT_MS]. An older
-     * session is one that a stopped process left behind; [commit] gives it up.
+     * True when a session for [pkg] can still wait for install constraints: it is not committed, no wait is longer
+     * than [WAIT_MS], and a reboot ends each wait. Another session is one that a stopped process or an install prompt
+     * with no answer left behind; [commit] gives it up.
      */
     private fun sessionWaits(pkg: String): Boolean {
         val now = System.currentTimeMillis()
-        return installer.mySessions.any { it.appPackageName == pkg && now - it.createdMillis < WAIT_MS }
+        val limit = minOf(WAIT_MS, SystemClock.elapsedRealtime())
+        return installer.mySessions.any { it.appPackageName == pkg && !it.isCommitted && now - it.createdMillis < limit }
     }
 
     private fun commit(file: File, archive: Archive, tag: String, appId: String, pin: String, background: Boolean, waits: Boolean): Int {
