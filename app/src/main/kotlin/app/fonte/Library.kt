@@ -9,6 +9,7 @@ import app.fonte.data.Store
 import app.fonte.data.TrackedApp
 import app.fonte.install.Packages
 import app.fonte.install.RepoIndex
+import app.fonte.source.Apks
 import app.fonte.source.Check
 import app.fonte.source.Ctx
 import app.fonte.source.Links
@@ -74,7 +75,7 @@ class Library(private val store: Store, private val packages: Packages, private 
                         latest = c.release,
                         etag = c.etag.takeIf { c.release != null },
                         checkedAt = now,
-                        error = if (c.release == null) NO_APK else null,
+                        error = if (c.release == null) noApk(it) else null,
                         installError = installErrorAfter(it, c.release),
                     )
                 }
@@ -111,7 +112,7 @@ class Library(private val store: Store, private val packages: Packages, private 
         store.app(source.id)?.let { throw IOException("${it.name} is in the list already") }
         val draft = newApp(source, null, name, prerelease, filter, true, null)
         val found = Sources.check(draft, ctx) as? Check.Found
-        val release = found?.release ?: throw IOException(NO_APK)
+        val release = found?.release ?: throw IOException(noApk(draft))
         val app = draft.copy(latest = release, etag = found.etag, checkedAt = System.currentTimeMillis())
         store.update { d -> if (d.apps.any { it.id == app.id }) d else d.copy(apps = d.apps + app) }
         Added.App(app)
@@ -228,7 +229,18 @@ class Library(private val store: Store, private val packages: Packages, private 
         private const val TAG = "FonteLibrary"
         private const val PARALLEL = 8
         private const val CHECK_MS = 3 * 60_000L
-        const val NO_APK = "No APK for this device in the recent releases"
+        /** The start of [noApk]. */
+        const val NO_APK = "No APK for this device"
+
+        /**
+         * Why a good check found no release, with the options of [app] that decide it: the user can change them. A
+         * filter from an import file that Fonte uses only as plain text (see [Apks.usable]) is named as the cause.
+         */
+        fun noApk(app: TrackedApp): String = when {
+            !Apks.usable(app.apkFilter) -> "$NO_APK: the name filter is not a regular expression that Fonte can use"
+            else -> NO_APK + (if (app.apkFilter.isEmpty()) "" else " that matches the name filter") +
+                " in the recent " + (if (app.prerelease) "" else "stable ") + "releases"
+        }
         private const val GITHUB_FRESH_MS = 3600_000L
         private const val MAX_TEXT = 200
         private const val MAX_IMPORT_APPS = 1000
@@ -242,7 +254,7 @@ class Library(private val store: Store, private val packages: Packages, private 
          * is not left out: the error can be gone. Pull-to-refresh and the background job check all apps.
          */
         fun skipOnForeground(app: TrackedApp, hasToken: Boolean, now: Long): Boolean =
-            !hasToken && app.source.kind == SourceKind.GitHub && now - app.checkedAt < GITHUB_FRESH_MS && (app.error == null || app.error == NO_APK)
+            !hasToken && app.source.kind == SourceKind.GitHub && now - app.checkedAt < GITHUB_FRESH_MS && app.error?.startsWith(NO_APK) != false
 
         /**
          * The install error of [app] after a check that gave [latest]. An error that a new download can pass (no

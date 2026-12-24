@@ -27,7 +27,16 @@ class LibraryTest {
         assertFalse(Library.skipOnForeground(app(SourceKind.FDroid, fresh), hasToken = false, now))
         // A failed check is not fresh. "No APK" is the result of a good check.
         assertFalse(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = "GitHub limit reached"), hasToken = false, now))
-        assertTrue(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = Library.NO_APK), hasToken = false, now))
+        assertTrue(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = Library.noApk(app(SourceKind.GitHub, fresh))), hasToken = false, now))
+    }
+
+    @Test fun noApkNamesTheOptionsThatDecide() {
+        val app = app(SourceKind.GitHub, 0)
+        assertEquals("No APK for this device in the recent stable releases", Library.noApk(app))
+        assertEquals("No APK for this device in the recent releases", Library.noApk(app.copy(prerelease = true)))
+        assertEquals("No APK for this device that matches the name filter in the recent stable releases", Library.noApk(app.copy(apkFilter = "fdroid")))
+        // A filter that only an import file can bring: Fonte uses it as plain text, so it matches no file.
+        assertEquals("No APK for this device: the name filter is not a regular expression that Fonte can use", Library.noApk(app.copy(apkFilter = "(a+)+")))
     }
 
     @Test fun checkKeepsTheReasonOfARefusedInstall() {
