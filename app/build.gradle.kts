@@ -86,8 +86,9 @@ android {
     }
 }
 
-// No native code in the release APK. The only library with some, androidx.graphics.path, loads it only below
-// Android 14 (its own PathIterator); from Android 14 the platform's PathIterator does the work, and minSdk is 35.
+// No native code in the release APK. The only library with some is androidx.graphics.path (its PathIterator). Its
+// classes load the library on each Android version, so this is safe only while R8 removes each of them: a rule in
+// proguard-rules.pro stops the release build if one stays.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.jniLibs.excludes.add("lib/*/libandroidx.graphics.path.so")
