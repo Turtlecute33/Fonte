@@ -51,6 +51,16 @@ class LibraryTest {
         assertNull(Library.installErrorAfter(refused, null))
     }
 
+    @Test fun aRefusalHoldsOnlyForTheSameFiles() {
+        fun release(sha: String) = Release("v2", "v2", assets = listOf(Asset("a.apk", "https://host/a.apk", 5, sha)))
+        val refused = app(SourceKind.GitHub, 0).copy(latest = release("a".repeat(64)), refusedTag = "v2")
+        // The same files, built again by a new check: the refusal stays, so that background runs do not download them again.
+        assertEquals("v2", Library.refusedAfter(refused, release("a".repeat(64))))
+        // Another file under the same tag, or no stored release (after an option change): a new try.
+        assertNull(Library.refusedAfter(refused, release("b".repeat(64))))
+        assertNull(Library.refusedAfter(refused.copy(latest = null), release("a".repeat(64))))
+    }
+
     @Test fun userTextHidesParserInputAndCapsLength() {
         assertEquals("The source sent an answer that Fonte cannot read", Library.userText(JSONException("x".repeat(10_000)), "Check failed"))
         assertEquals(200, Library.userText(IOException("a".repeat(500)), "f").length)

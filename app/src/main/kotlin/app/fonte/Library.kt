@@ -71,9 +71,7 @@ class Library(private val store: Store, private val packages: Packages, private 
                 // Options changed during the check: the release was picked with the old ones (Review SOURCES-4).
                 is Check.Found -> store.updateApp(id) { old ->
                     if (old.prerelease != app.prerelease || old.apkFilter != app.apkFilter) return@updateApp old.copy(checkedAt = now)
-                    // A refusal is for the files of a release. Other files under the same tag (a corrected upload, or
-                    // another choice after an option change) get a new try; each install gate runs on them again.
-                    val it = if (c.release?.assets == old.latest?.assets) old else old.copy(refusedTag = null)
+                    val it = old.copy(refusedTag = refusedAfter(old, c.release))
                     it.copy(
                         latest = c.release,
                         etag = c.etag.takeIf { c.release != null },
@@ -267,6 +265,13 @@ class Library(private val store: Store, private val packages: Packages, private 
          */
         fun installErrorAfter(app: TrackedApp, latest: Release?): String? =
             app.installError.takeIf { latest != null && latest.tag == app.refusedTag }
+
+        /**
+         * The refused tag of [app] after a check that gave [latest]. A refusal is for the files of a release: other
+         * files under the same tag (a corrected upload, or another choice after an option change) get a new try, and
+         * each install gate runs on them again.
+         */
+        fun refusedAfter(app: TrackedApp, latest: Release?): String? = app.refusedTag.takeIf { latest?.assets == app.latest?.assets }
 
         /** Where Fonte publishes its releases, and the package of the release build. */
         val SELF = Source(SourceKind.GitHub, "github.com", "Turtlecute33/Fonte")
