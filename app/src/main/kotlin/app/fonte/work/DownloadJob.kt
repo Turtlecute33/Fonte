@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.PersistableBundle
 import app.fonte.FonteApp
 import app.fonte.app
@@ -73,10 +74,12 @@ class DownloadJob : JobService() {
 
         /**
          * Schedules the install of [appId]. Call while the app is visible. False when no job can do it: the system
-         * refused it, or there is no network (a job would wait with no message; a direct install fails at once).
+         * refused it, or there is no network that Android found to work (no network, or one with a sign-in page or
+         * no internet). A job would wait for one with no message; a direct install runs or fails at once.
          */
         fun schedule(context: Context, appId: String, bytes: Long): Boolean {
-            if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) return false
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true) return false
             val js = context.getSystemService(JobScheduler::class.java).forNamespace(NAMESPACE)
             val id = appId.hashCode()
             // A job that runs stays. A job that waits (the system stopped it and runs it again later) gives way to a
