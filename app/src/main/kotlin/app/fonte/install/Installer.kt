@@ -343,6 +343,8 @@ class Installer(
             setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             setPackageSource(PackageInstaller.PACKAGE_SOURCE_STORE)
             setRequestUpdateOwnership(true)
+            // An app that the user disabled stays disabled: without this, each install turns it on again.
+            setApplicationEnabledSettingPersistent()
         }
         val id = pi.createSession(params)
         sessions[appId] = id
