@@ -76,8 +76,10 @@ object Sources {
     /**
      * The release in [raws] (newest first) that the app's settings allow and that has an APK for this device: the
      * newest one, but an older stable release with a higher version wins over a stable one. A fix of an older branch
-     * that comes after a newer release must not hide that release (review T-H2). A pre-release never wins by its
-     * version: a nightly tag with a date is higher than any semantic version.
+     * that comes after a newer release must not hide that release (review T-H2). Only a tag of the same shape can win
+     * so: an old tag with a typing error ("2.28" for "2.2.8") or from an older numbering scheme ("81") would else hide
+     * each newer release while it is in the list. A pre-release never wins by its version: a nightly tag with a date
+     * is higher than any semantic version.
      */
     fun pick(raws: List<Raw>, app: TrackedApp, abis: List<String>): Release? {
         var best: Raw? = null
@@ -87,7 +89,7 @@ object Sources {
             val apks = Apks.rank(r.assets, app.apkFilter, abis)
             if (apks.isEmpty()) continue
             val b = best
-            if (b == null || !r.prerelease && !b.prerelease && Versions.higher(Versions.fromTag(r.tag), Versions.fromTag(b.tag))) {
+            if (b == null || !r.prerelease && !b.prerelease && Versions.sameShape(r.tag, b.tag) && Versions.higher(Versions.fromTag(r.tag), Versions.fromTag(b.tag))) {
                 best = r
                 bestApks = apks
             }

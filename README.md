@@ -167,7 +167,8 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
   updates, or offer an older version at a first install.
 - **GitHub, GitLab, Codeberg, Forgejo and Gitea**: the 10 newest releases in one request. Fonte takes
   the newest one with an APK for this device. An older stable release with a higher version number
-  wins over a newer stable release: a fix of an older branch does not hide a newer version. Drafts
+  wins over a newer stable release, when the two tags have the same form (`v1.9.5` and `v2.0.1`): a
+  fix of an older branch does not hide a newer version. Drafts
   are skipped, and pre-releases are skipped
   unless you turn them on. On GitHub, when all 10 are pre-releases (for example the nightly builds
   of Brave), one more request reads the stable release that GitHub marks as latest.

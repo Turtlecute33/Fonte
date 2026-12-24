@@ -63,6 +63,16 @@ object Versions {
     fun higher(a: String, b: String): Boolean = numbers(a) != null && numbers(b) != null && compare(a, b) > 0
 
     /**
+     * True when the two tags have the same text before the version and the same count of numbers in it ("v1.9.5" and
+     * "v2.0.1"). Then they come from one numbering scheme, and [higher] can order them.
+     */
+    fun sameShape(a: String, b: String): Boolean {
+        val ma = number(a) ?: return false
+        val mb = number(b) ?: return false
+        return a.substring(0, ma.range.first) == b.substring(0, mb.range.first) && parts(ma.value).size == parts(mb.value).size
+    }
+
+    /**
      * A YYYY-M-D date first: in "2024-11-01" the plain run is only "2024". Then a run of two or more numbers, with "."
      * or "_" between them: the "9" in "K9MAIL_26_1" is no version. A suffix such as "-rc1" stays out.
      */

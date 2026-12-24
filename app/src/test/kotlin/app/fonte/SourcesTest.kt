@@ -66,6 +66,15 @@ class SourcesTest {
         assertEquals("stable", Sources.pick(listOf(raw("stable"), raw("v2.0.1")), stable, abis)?.tag)
     }
 
+    /** Real lists: an old tag with a typing error or from an older numbering scheme does not win over the newest release. */
+    @Test fun pickLeavesOutAnOlderTagOfAnotherShape() {
+        val stable = app(SourceKind.GitHub, "o/r")
+        fun pick(vararg tags: String) = Sources.pick(tags.map { Raw(it, false, null, null, null, listOf(Asset("a.apk", "https://g/$it.apk"))) }, stable, abis)?.tag
+        assertEquals("2.4.3", pick("2.4.3", "2.4.0", "2.3.7", "2.2.11", "2.2.9", "2.28"))
+        assertEquals("v0.46.0", pick("v0.46.0", "v0.45.0", "0.82.0", "0.43.0", "81", "80"))
+        assertEquals("v1.1.2", pick("v1.1.2", "v1.1.1", "v1.10", "v1.0.7"))
+    }
+
     /** Answers with the scripted status codes in turn, and keeps the headers of each request. */
     private class Scripted(private vararg val codes: Int) : HttpGet {
         val sent = ArrayList<Map<String, String>>()
