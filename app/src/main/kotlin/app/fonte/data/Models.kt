@@ -102,7 +102,10 @@ data class TrackedApp(
     val checkedAt: Long = 0,
     val error: String? = null,
     val addedAt: Long = 0,
-    /** The release tag that an install refused or sent to the user: background runs do not download it again. */
+    /**
+     * The release tag that an install refused or sent to the user: background runs do not download it again. A check
+     * that finds other files under that tag removes it.
+     */
     val refusedTag: String? = null,
     /**
      * Why the last install failed. A check removes it, but not while the latest release is the refused one

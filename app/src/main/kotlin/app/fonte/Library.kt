@@ -69,8 +69,11 @@ class Library(private val store: Store, private val packages: Packages, private 
             when (c) {
                 Check.Same -> store.updateApp(id) { it.copy(checkedAt = now, error = null, installError = installErrorAfter(it, it.latest)) }
                 // Options changed during the check: the release was picked with the old ones (Review SOURCES-4).
-                is Check.Found -> store.updateApp(id) {
-                    if (it.prerelease != app.prerelease || it.apkFilter != app.apkFilter) return@updateApp it.copy(checkedAt = now)
+                is Check.Found -> store.updateApp(id) { old ->
+                    if (old.prerelease != app.prerelease || old.apkFilter != app.apkFilter) return@updateApp old.copy(checkedAt = now)
+                    // A refusal is for the files of a release. Other files under the same tag (a corrected upload, or
+                    // another choice after an option change) get a new try; each install gate runs on them again.
+                    val it = if (c.release?.assets == old.latest?.assets) old else old.copy(refusedTag = null)
                     it.copy(
                         latest = c.release,
                         etag = c.etag.takeIf { c.release != null },
