@@ -101,4 +101,19 @@ class VersionsTest {
         assertFalse(Versions.hasUpdate(app("v1.9.5", installedTag = "v2.0.0", installedCode = 5), 5, "2.0.0"))
         assertTrue(Versions.hasUpdate(app("v2.0.1", installedTag = "v2.0.0", installedCode = 5), 5, "2.0.0"))
     }
+
+    /** A recorded tag that is too high must not hide the later releases: the installed version name decides too. */
+    @Test fun aTooHighRecordedTagDoesNotHideLaterReleases() {
+        // A bogus release v99999 carried the installed APK (2.0), so its tag was recorded with nothing installed.
+        assertFalse(Versions.hasUpdate(app("v99999", installedTag = "v99999", installedCode = 20), 20, "2.0"))
+        assertFalse(Versions.hasUpdate(app("v1.9.5", installedTag = "v99999", installedCode = 20), 20, "2.0"))
+        assertTrue(Versions.hasUpdate(app("v2.1", installedTag = "v99999", installedCode = 20), 20, "2.0"))
+        // A typing error in the tag: v20.1 for v2.0.1.
+        assertTrue(Versions.hasUpdate(app("v2.0.2", installedTag = "v20.1", installedCode = 20), 20, "2.0.1"))
+        // The date in a nightly tag is higher than each version number.
+        assertTrue(Versions.hasUpdate(app("v0.9.3", installedTag = "nightly-2026-12-17", installedCode = 37), 37, "0.9.2-nightly-2026-12-17"))
+        assertFalse(Versions.hasUpdate(app("v0.9.1", installedTag = "nightly-2026-12-17", installedCode = 37), 37, "0.9.2-nightly-2026-12-17"))
+        // Review SOURCES-2 holds for a pre-release too.
+        assertFalse(Versions.hasUpdate(app("v1.9.5", installedTag = "v2.0.0-rc1", installedCode = 5), 5, "2.0.0-rc1"))
+    }
 }

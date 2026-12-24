@@ -18,9 +18,12 @@ object Versions {
             }
         }
         // Installed through Fonte and not changed since: the release tag is exact. A release of an older branch is no
-        // update (Review SOURCES-2).
+        // update (Review SOURCES-2). But a release that is certainly newer than the installed version name is one,
+        // whatever the recorded tag says: a tag with a typing error, a dated nightly tag, or a bogus high tag that was
+        // recorded with nothing installed must not hide all later releases.
         if (app.installedTag != null && app.installedCode == code) {
-            return latest.tag != app.installedTag && compare(latest.version, fromTag(app.installedTag)) >= 0
+            return latest.tag != app.installedTag &&
+                (compare(latest.version, fromTag(app.installedTag)) >= 0 || higher(latest.version, name))
         }
         return compare(latest.version, name) > 0
     }
