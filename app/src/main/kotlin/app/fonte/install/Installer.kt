@@ -263,8 +263,10 @@ class Installer(
     }
 
     /**
-     * A new download of [tag] would fail in the same way. Background runs do not download it again (review CRITIC-2);
-     * a manual install still can. The reason stays on the entry until then.
+     * A new download of [tag] would fail in the same way, or it is too slow for the background job (one slow network
+     * then costs the silent install of this release; the other choice is the same part of a download at each run).
+     * Background runs do not download it again (review CRITIC-2); a manual install still can. The reason stays on the
+     * entry until then.
      */
     private fun refuse(appId: String, tag: String?) = store.updateApp(appId) { it.copy(refusedTag = tag) }
 
@@ -422,11 +424,16 @@ class Installer(
         val background = intent.getBooleanExtra(EXTRA_BACKGROUND, false)
         store.awaitLoaded()
         val name = store.app(appId)?.name ?: "App"
+        // An older session that a new install of the app will give up in its commit(): the task is of the new install.
+        val older = sessions[appId].let { it != null && it != sessionId }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                // The new install asks by itself.
+                if (older) return
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 if (!withContext(Dispatchers.IO) { isSystemActivity(confirm) }) return
                 if (visible) {
+                    watchSessions()
                     _tasks.update { it + (appId to Task.Asking) }
                     _confirmations.trySend(confirm)
                 } else {
@@ -454,8 +461,7 @@ class Installer(
             }
             else -> {
                 notifier.cancelConfirm(sessionId)
-                // An older session that commit() gave up: the task is of the new install.
-                if (sessions[appId].let { it != null && it != sessionId }) return
+                if (older) return
                 clear(appId)
                 // The user said no, or a background install waited too long: not an error. But the system also says
                 // "aborted" when its app verification blocks the APK: that is a refusal, and the user must see it.
@@ -525,6 +531,30 @@ class Installer(
 
     private fun clear(appId: String) = _tasks.update { it - appId }
 
+    private var watching = false
+
+    /**
+     * After the user accepts the system prompt, the system installs the app, which can take some seconds. The
+     * session is active again then: the task changes from [Task.Asking] to [Task.Installing], so that a second tap
+     * does not start the install again. A prompt that goes with no answer stays [Task.Asking]. Call on the main thread.
+     */
+    private fun watchSessions() {
+        if (watching) return
+        watching = true
+        installer.registerSessionCallback(object : PackageInstaller.SessionCallback() {
+            override fun onActiveChanged(sessionId: Int, active: Boolean) {
+                val appId = sessions.entries.firstOrNull { it.value == sessionId }?.key
+                Log.d(TAG, "Session $sessionId active: $active")
+                if (active && appId != null) _tasks.update { if (it[appId] is Task.Asking) it + (appId to Task.Installing) else it }
+            }
+
+            override fun onCreated(sessionId: Int) = Unit
+            override fun onBadgingChanged(sessionId: Int) = Unit
+            override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
+            override fun onFinished(sessionId: Int, success: Boolean) = Unit
+        })
+    }
+
     /**
      * The install prompt must be a system activity: the intent comes from the system, but check before starting it.
      * A binder call: off the main thread.
@@ -541,7 +571,8 @@ class Installer(
     }
 
     private fun failure(status: Int, message: String?): String = when (status) {
-        PackageInstaller.STATUS_FAILURE_ABORTED -> "Blocked by the app verification of the system"
+        // True also when the user said no to an install that the verification could not check.
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "The app verification of the system did not pass"
         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Blocked by the system"
         PackageInstaller.STATUS_FAILURE_CONFLICT -> "Conflicts with the installed app (other signing key?)"
         PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not compatible with this device"
