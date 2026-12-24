@@ -119,7 +119,8 @@ class Installer(
     private val http: Http by http
     private val downloads = Semaphore(MAX_PARALLEL)
     private val installer get() = context.packageManager.packageInstaller
-    private val dir get() = File(context.cacheDir, "apk").apply { mkdirs() }
+    /** Not in the cache: the system can empty that at low storage, also during a download. [cleanUp] deletes leftovers. */
+    private val dir get() = File(context.noBackupFilesDir, "apk").apply { mkdirs() }
 
     /** The current session of each app. 0 while commit() gives up the older ones (review CRITIC-1). */
     private val sessions = ConcurrentHashMap<String, Int>()
