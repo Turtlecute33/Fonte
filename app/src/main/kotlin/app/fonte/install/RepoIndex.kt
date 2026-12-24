@@ -218,7 +218,9 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
                     "added" -> added = nextLong()
                     "file" -> fields { f ->
                         when (f) {
-                            "name" -> path = nextString()
+                            // Some repos list the name with no "/" in front. The pattern checks the result, so a
+                            // name still cannot leave the repo folder.
+                            "name" -> path = "/" + nextString().removePrefix("/")
                             "sha256" -> sha256 = nextString().lowercase()
                             "size" -> size = nextLong()
                             else -> skipValue()
