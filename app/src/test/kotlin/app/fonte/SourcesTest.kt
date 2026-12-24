@@ -167,12 +167,12 @@ class SourcesTest {
         val http = object : HttpGet {
             override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response {
                 urls += url.substringAfterLast('/')
-                val list = if (url.endsWith("per_page=50")) others + release("app-v2", "app.apk") else others
+                val list = if (url.endsWith("per_page=30")) others + release("app-v2", "app.apk") else others
                 return Http.Response(200, url, emptyMap(), list.joinToString(",", "[", "]").toByteArray())
             }
         }
         assertEquals("app-v2", (GitHub.check(app(SourceKind.GitHub, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) as Check.Found).release?.tag)
-        assertEquals(listOf("releases?per_page=10", "releases?per_page=50"), urls)
+        assertEquals(listOf("releases?per_page=10", "releases?per_page=30"), urls)
     }
 
     /** An organization can refuse a good token by policy: 403, also for a public repository that needs no token. */

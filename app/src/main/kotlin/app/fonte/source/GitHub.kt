@@ -20,7 +20,7 @@ import java.util.Date
  * A repository can publish more pre-releases than [Sources.PAGE] between two stable releases (Brave: nightly and beta
  * builds). When the page holds only pre-releases and the app takes none, the release that GitHub marks as latest
  * (never a draft or a pre-release) comes from one more request. When a full page has no APK for the app (a repository
- * with many products), one more request reads the newest 50 releases.
+ * with many products), one more request reads the newest 30 releases.
  * An organization can refuse a good token by policy (403, also for its public repositories): such a repository is
  * read with no token, and the token stays in use for the others.
  * A release whose title names a pre-release channel is a pre-release also without the flag: Brave does not mark all
@@ -61,8 +61,9 @@ object GitHub : SourceApi {
         var release = Sources.pick(raws, app, ctx.abis)
         if (release == null && !app.prerelease && raws.size >= Sources.PAGE && raws.all { it.prerelease }) {
             val latest = releases(app, ctx, token, LATEST)
-            // 404: the repository has no stable release. GitHub never marks a pre-release as latest, so for this one
-            // answer its mark wins over a title that names a pre-release channel.
+            // 404: the repository has no stable release. GitHub never marks a release with the pre-release flag as
+            // latest. For this one answer the mark of the project wins over a title that names a pre-release channel:
+            // some projects put "rc" in the title of each stable release.
             if (latest.code == 200) release = Sources.pick(listOf(raw(JSONObject(latest.text)).copy(prerelease = false)), app, ctx.abis)
             else if (latest.code != 404) fail(latest, token, now)
         }
@@ -99,7 +100,8 @@ object GitHub : SourceApi {
 
     private const val FIRST = "releases?per_page=${Sources.PAGE}"
     private const val LATEST = "releases/latest"
-    private const val MORE = "releases?per_page=50"
+    /** 30, not more: the answer for a repository with many files in each release must stay below [Http.MAX_BODY]. */
+    private const val MORE = "releases?per_page=30"
 
     /**
      * [FIRST]: the newest [Sources.PAGE] releases, with the stored ETag when [etag]. [LATEST]: only the release that

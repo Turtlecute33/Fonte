@@ -94,8 +94,8 @@ And also:
   protects the update. When you add a link to an unknown host, Fonte asks that host if it runs
   GitLab, Forgejo or Gitea. An import makes no probe, but Fonte checks each imported source at
   once and then at each interval. A list can name self-hosted GitLab and Forgejo hosts.
-- Fonte also checks when you open it, if the last check is more than 30 minutes old. This occurs
-  with the background check off too.
+- Fonte also checks when you open it, if the last check is more than 30 minutes old (one hour for
+  a GitHub app when you set no token). This occurs with the background check off too.
 - On Android 17, Fonte cannot connect to a source or an APK host in the phone's own local network:
   it does not ask for that permission.
 - Hosts that Fonte connects to:
@@ -186,11 +186,13 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
   are skipped, and pre-releases are skipped
   unless you turn them on. On GitHub, when all 10 are pre-releases (for example the nightly builds
   of Brave), one more request reads the stable release that GitHub marks as latest. When all 10
-  have no APK for the app (a repository with many products), one more request reads the 50 newest
+  have no APK for the app (a repository with many products), one more request reads the 30 newest
   releases. On Codeberg, Forgejo and Gitea, the request asks for stable releases only, unless you
   turn pre-releases on.
 - After Fonte installs an app, it remembers the release tag and the version code. The next checks
-  compare tags, which is exact. Before that, Fonte compares the version name with the tag.
+  compare the tags. A release that is certainly newer than the installed version name is also an
+  update, because a recorded tag can be wrong. Before that, Fonte compares the version name with
+  the tag.
 - If the downloaded APK has the version that is installed already, Fonte installs nothing and
   only remembers the release.
 
