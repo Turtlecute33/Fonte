@@ -119,6 +119,14 @@ class RepoIndexTest {
         assertEquals(3, Repo.pick(versions, prerelease = false, listOf("arm64-v8a"), "https://r", sdk = 36)?.code)
     }
 
+    /** The KDE nightly repo uses a version code again for each build: the newest day wins. Files of one day keep their order. */
+    @Test fun pickTakesTheNewestBuildOfAReusedVersionCode() {
+        val day = 86_400_000L
+        fun v(file: String, added: Long) = RepoIndex.Version("1.0", 7, "/$file.apk", "a".repeat(64), 5, added, emptyList(), false, 0)
+        assertEquals("new.apk", Repo.pick(listOf(v("old", 10 * day), v("new", 12 * day), v("older", 9 * day)), false, listOf("arm64-v8a"), "https://r", 35)?.assets?.single()?.name)
+        assertEquals("first.apk", Repo.pick(listOf(v("first", 10 * day + 1), v("second", 10 * day + 5000)), false, listOf("arm64-v8a"), "https://r", 35)?.assets?.single()?.name)
+    }
+
     private companion object {
         /** The SHA-256 of the synthetic test repo certificate ("CN=Example Test Repo, O=Example, C=XX"). */
         const val FORGED_REPO_CERT = "c0a7bf510df54e1fa8f66d86edffb3ea662d90d458b1a2b40932ea4352838325"

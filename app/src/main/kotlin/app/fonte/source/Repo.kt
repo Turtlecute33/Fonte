@@ -24,11 +24,13 @@ object Repo : SourceApi {
 
     /**
      * The highest version code with no native code or native code for [abis], and a minimum SDK of [sdk] or lower, as
-     * the F-Droid client picks it. A version in a release channel ("Beta") counts only with pre-releases on.
+     * the F-Droid client picks it. A version in a release channel ("Beta") counts only with pre-releases on. A repo
+     * of nightly builds can use one version code again: then the build of the newest day wins. Builds of one day (one
+     * file for each ABI under one code) keep the order of the index.
      */
     fun pick(versions: List<RepoIndex.Version>, prerelease: Boolean, abis: List<String>, address: String, sdk: Int): Release? {
         val v = versions.filter { (prerelease || !it.beta) && (it.abis.isEmpty() || it.abis.any(abis::contains)) && it.minSdk <= sdk }
-            .maxByOrNull { it.code }
+            .maxWithOrNull(compareBy({ it.code }, { (it.added ?: 0) / DAY_MS }))
             ?: return null
         return Release(
             tag = v.name,
@@ -38,4 +40,6 @@ object Repo : SourceApi {
             assets = listOf(Asset(v.file.removePrefix("/"), address + v.file, v.size, v.sha256)),
         )
     }
+
+    private const val DAY_MS = 86_400_000L
 }
