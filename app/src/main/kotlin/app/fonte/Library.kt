@@ -127,7 +127,8 @@ class Library(private val store: Store, private val packages: Packages, private 
         return apps.map { (pkg, name) -> Choice(repo.source(pkg).webUrl, name, pkg) }.sortedBy { it.name.lowercase() }
     }
 
-    data class Imported(val added: Int, val known: Int, val skipped: List<String>)
+    /** [manual]: how many of the [added] apps do not update themselves, because the file says so or Fonte cannot keep a rule of it. */
+    data class Imported(val added: Int, val known: Int, val skipped: List<String>, val manual: Int = 0)
 
     /**
      * Adds the apps of an Obtainium or Fonte export. The callers check the new apps at once: each new host gets a
@@ -167,7 +168,7 @@ class Library(private val store: Store, private val packages: Packages, private 
             app.packageName?.let { seen += "pkg:$it" }
         }
         store.update { d -> d.copy(apps = d.apps + added.filter { a -> d.apps.none { it.id == a.id } }) }
-        Imported(added.size, known, skipped)
+        Imported(added.size, known, skipped, added.count { !it.autoUpdate })
     }
 
     fun export(): String = Transfer.export(store.apps)

@@ -64,6 +64,10 @@ object Transfer {
             "IzzyOnDroid" -> SourceKind.Izzy
             else -> null
         }
+        // The signing certificates that the user allows in Obtainium. One becomes the pin. Several mean "one of
+        // these" there, but all certificates of a pin must sign here: they give no pin.
+        val allowed = settings.str("allowedSigningCertHashes").orEmpty().split(' ', ',', ';', '\n').map { it.replace(":", "").trim() }.filter { it.isNotEmpty() }
+        val pin = allowed.singleOrNull()?.let(::cert)?.takeIf { ',' !in it }
         Entry(
             url = url,
             hint = hint,
@@ -72,9 +76,14 @@ object Transfer {
             name = o.str("name")?.ifBlank { null },
             prerelease = settings.optBoolean("includePrereleases"),
             filter = if (regex.isNotEmpty() && settings.optBoolean("invertAPKFilter")) "!$regex" else regex,
-            // An app that Obtainium only tracks, or that it leaves out of background updates, does not update itself
-            // here either (review T-M3).
-            autoUpdate = !settings.optBoolean("trackOnly") && !settings.optBoolean("exemptFromBackgroundUpdates"),
+            // An app that Obtainium only tracks, has disabled, or leaves out of background updates does not update
+            // itself here either (review T-M3). The same holds when Fonte cannot keep a rule of the user: a filter on
+            // release titles or notes (it selects one product or channel of a repository; Fonte has no such filter),
+            // or allowed certificates that give no pin.
+            autoUpdate = !settings.optBoolean("trackOnly") && !settings.optBoolean("exemptFromBackgroundUpdates") && !o.optBoolean("disabled") &&
+                settings.str("filterReleaseTitlesByRegEx").isNullOrBlank() && settings.str("filterReleaseNotesByRegEx").isNullOrBlank() &&
+                (allowed.isEmpty() || pin != null),
+            cert = pin,
         )
     }
 

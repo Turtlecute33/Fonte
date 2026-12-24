@@ -32,6 +32,7 @@ internal suspend fun importFile(context: Context, uri: Uri, app: FonteApp): Stri
         append(if (r.added == 1) "Imported 1 app" else "Imported ${r.added} apps")
         if (r.known > 0) append(" · ${r.known} in the list already")
         if (r.skipped.isNotEmpty()) append(" · ${r.skipped.size} from sources Fonte does not read")
+        if (r.manual > 0) append(" · ${r.manual} with automatic updates off")
     }
 } catch (e: CancellationException) {
     throw e
