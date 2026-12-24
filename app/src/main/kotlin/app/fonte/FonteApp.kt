@@ -125,7 +125,7 @@ class FonteApp : Application() {
         // Only changes after the start count: the first list can come before the installed versions.
         scope.launch {
             ready.first { it }
-            rows.map { r -> r.filter { it.update && it.task == null }.map { it.app.name } }
+            rows.map { r -> r.filter { it.update && (it.task == null || it.task is Installer.Task.Asking) }.map { it.app.name } }
                 .distinctUntilChanged().drop(1).collect(notifier::refreshUpdates)
         }
         listenToPackages()
@@ -216,7 +216,9 @@ class FonteApp : Application() {
                     left -= a
                     continue
                 }
+                // An install that waits for the user's answer to the system is not done: the notice still names the app.
                 val install = s.autoInstall && app.autoUpdate && app.latest?.tag != app.refusedTag &&
+                    installer.tasks.value[app.id] !is Installer.Task.Asking &&
                     (!s.unmeteredOnly || withContext(Dispatchers.IO) { unmetered() })
                 if (install && installer.install(app.id, background = true)) left -= a
             }
