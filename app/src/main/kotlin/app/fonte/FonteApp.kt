@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StrictMode
@@ -188,37 +187,49 @@ class FonteApp : Application() {
     }
 
     /**
-     * The periodic job: check, install what may install itself, and notify about the rest. On a metered [network]
-     * with [Settings.unmeteredOnly][app.fonte.data.Settings.unmeteredOnly], nothing downloads: a later run installs.
+     * The periodic job: check, install what may install itself, and notify about the rest. On a metered network with
+     * [Settings.unmeteredOnly][app.fonte.data.Settings.unmeteredOnly], nothing downloads: a later run installs.
      */
-    suspend fun runBackground(network: Network?) {
+    suspend fun runBackground() {
         store.awaitLoaded()
         library.checkAll()
         // The checks go on without a refused token, so only this notice tells the user. One notice for each token:
         // a notice that the user removed does not come back.
         if (withContext(Dispatchers.IO) { token.takeNotice() }) notifier.tokenRefused(true)
-        val updates = withContext(Dispatchers.IO) {
-            store.apps.filter { app ->
-                val info = app.packageName?.let(packages::info) ?: return@filter false
-                Versions.hasUpdate(app, info.versionCode, info.versionName)
+        val updates = withContext(Dispatchers.IO) { store.apps.filter(::hasUpdate) }
+            .sortedBy { it.packageName == packageName } // Last: the install of Fonte itself ends this process.
+        val left = updates.toMutableList()
+        try {
+            for (a in updates) {
+                // The settings, the entry, the installed version and the network as they are before each install: the
+                // user can turn installs off, remove an app or update it while an earlier app installs (review T-M1),
+                // and the phone can leave the Wi-Fi. A release that a background install refused or sent to the user
+                // does not download again (review CRITIC-2).
+                val s = store.settings
+                val app = store.app(a.id)?.takeIf { withContext(Dispatchers.IO) { hasUpdate(it) } }
+                if (app == null) {
+                    left -= a
+                    continue
+                }
+                val install = s.autoInstall && app.autoUpdate && app.latest?.tag != app.refusedTag &&
+                    (!s.unmeteredOnly || withContext(Dispatchers.IO) { unmetered() })
+                if (install && installer.install(app.id, background = true)) left -= a
             }
-        }.sortedBy { it.packageName == packageName } // Last: the install of Fonte itself ends this process.
-        // The settings, the entry and the network as they are before each install: the user can turn installs off or
-        // remove an app while an earlier app installs (review T-M1), and the phone can leave the Wi-Fi. A release that
-        // a background install refused or sent to the user does not download again (review CRITIC-2).
-        val left = updates.filter { a ->
-            val s = store.settings
-            val app = store.app(a.id) ?: return@filter false
-            val install = s.autoInstall && app.autoUpdate && app.latest?.tag != app.refusedTag &&
-                (!s.unmeteredOnly || withContext(Dispatchers.IO) { unmetered(network) })
-            !(install && installer.install(app.id, background = true))
+        } finally {
+            // Also when the system stops the job during a download: the user still learns of the other updates.
+            notifier.updatesAvailable(left.map { it.name })
         }
-        notifier.updatesAvailable(left.map { it.name })
     }
 
-    private fun unmetered(network: Network?): Boolean =
-        getSystemService(ConnectivityManager::class.java).getNetworkCapabilities(network)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    private fun hasUpdate(app: TrackedApp): Boolean {
+        val info = app.packageName?.let(packages::info) ?: return false
+        return Versions.hasUpdate(app, info.versionCode, info.versionName)
+    }
+
+    /** The default network, which carries the downloads, as it is now: not the one that the job had at its start. */
+    private fun unmetered(): Boolean = getSystemService(ConnectivityManager::class.java).let { cm ->
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    }
 
     private companion object {
         const val STALE_MS = 30 * 60_000L

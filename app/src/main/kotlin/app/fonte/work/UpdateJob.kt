@@ -19,7 +19,7 @@ class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         work = app.scope.launch {
             try {
-                app.runBackground(params.network)
+                app.runBackground()
             } finally {
                 jobFinished(params, false)
             }
@@ -27,9 +27,13 @@ class UpdateJob : JobService() {
         return true
     }
 
+    /**
+     * Run again soon after a stop, but not after a timeout: the same work does not fit a second time, and the system
+     * restricts an app whose jobs time out again and again. The next period runs the job then.
+     */
     override fun onStopJob(params: JobParameters): Boolean {
         work?.cancel()
-        return true
+        return params.stopReason != JobParameters.STOP_REASON_TIMEOUT
     }
 
     companion object {
