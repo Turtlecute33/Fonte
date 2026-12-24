@@ -91,7 +91,7 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
             Spacer(Modifier.height(20.dp))
             (if (private) PRIVATE_STEPS else PUBLIC_STEPS).forEachIndexed { i, step -> Step(i + 1, step) }
             Text(
-                "When the token expires, checks show \"GitHub refused the token\". Then make a new one.",
+                "When the token expires, Settings shows \"Refused by GitHub\", and checks go on without it. Then make a new one.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -110,15 +110,19 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
                 Text("GitHub's guide to tokens")
             }
             Spacer(Modifier.height(12.dp))
+            val wrong = value.isNotEmpty() && !TOKEN.matches(value)
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it.trim() },
                 label = { Text(if (isSet) "New token" else "Token") },
                 placeholder = { Text("github_pat_…") },
+                // Save is off for a text that is no token: tell why.
+                isError = wrong,
                 supportingText = {
                     Text(
-                        "Encrypted with a key in the phone's secure hardware. Sent only to api.github.com, with each " +
-                            "check: GitHub links the checks to your account.",
+                        if (wrong) "Not a GitHub token. Copy it again from GitHub."
+                        else "Encrypted with a key in the phone's secure hardware. Sent only to api.github.com, with each " +
+                            "check and each download of a GitHub app: GitHub links them to your account.",
                     )
                 },
                 singleLine = true,
