@@ -29,21 +29,25 @@ object Versions {
     }
 
     /**
-     * Above zero when [a] is newer than [b]. Compares the first run of dotted numbers ("v1.10.2-beta" → 1.10.2), or a
-     * first date with hyphens ("r2024-11-01" → 2024.11.1); when those are equal, a final release is newer than a
-     * pre-release, then the numbers after the version that touch no letter decide: the build in "0.69.0(402)" is newer
-     * than "0.69.0". Versions with no numbers that differ count as newer: the installer then finds the same version
-     * code and records it, so this happens once.
+     * Above zero when [a] is newer than [b]. Compares the first run of two or more numbers ("v1.10.2-beta" → 1.10.2,
+     * "K9MAIL_26_1" → 26.1), a first date with hyphens ("r2024-11-01" → 2024.11.1), or else the first number. When
+     * those are equal, a final release is newer than a pre-release, and a later pre-release channel is newer than an
+     * earlier one (alpha, beta, preview, rc). Then the numbers after the version decide: the build in "0.69.0(402)" is
+     * newer than "0.69.0", and "rc2" is newer than "rc1". Versions with no numbers that differ count as newer: the
+     * installer then finds the same version code and records it, so this happens once.
      */
     fun compare(a: String, b: String): Int {
-        val ma = NUMBERS.find(a)
-        val mb = NUMBERS.find(b)
+        val ma = number(a)
+        val mb = number(b)
         if (ma == null || mb == null) return if (normal(a) == normal(b)) 0 else 1
         val c = order(parts(ma.value), parts(mb.value))
         if (c != 0) return c
         val pa = isPre(a)
         val pb = isPre(b)
         if (pa != pb) return if (pa) -1 else 1
+        val ca = channel(a)
+        val cb = channel(b)
+        if (ca != null && cb != null && ca != cb) return ca.compareTo(cb)
         return order(builds(a, ma.range.last + 1), builds(b, mb.range.last + 1))
     }
 
@@ -58,22 +62,48 @@ object Versions {
     /** True when [a] is newer than [b] and both have a version number: then the order is certain. */
     fun higher(a: String, b: String): Boolean = numbers(a) != null && numbers(b) != null && compare(a, b) > 0
 
-    /** A YYYY-M-D date first: in "2024-11-01" the plain dotted run is only "2024". A suffix such as "-rc1" stays out. */
-    private val NUMBERS = Regex("""\d{4}-\d{1,2}-\d{1,2}(?!\d)|\d+(?:\.\d+)*""")
-    private val PRE = Regex("""(?i)(?<![a-z])(alpha|beta|rc|pre|prerelease|preview|dev|nightly|snapshot|canary)(?![a-z])""")
+    /**
+     * A YYYY-M-D date first: in "2024-11-01" the plain run is only "2024". Then a run of two or more numbers, with "."
+     * or "_" between them: the "9" in "K9MAIL_26_1" is no version. A suffix such as "-rc1" stays out.
+     */
+    private val NUMBERS = Regex("""\d{4}-\d{1,2}-\d{1,2}(?!\d)|\d+(?:[._]\d+)+""")
+    private val NUMBER = Regex("""\d+""")
+    private const val WORDS = "alpha|beta|rc|pre|prerelease|preview|dev|nightly|snapshot|canary"
+    private val PRE = Regex("""(?i)(?<![a-z])($WORDS)(?![a-z])""")
 
     /** True when [s] names a pre-release channel as a full word ("beta2", "rc.1"); "Preferences" and "Devices" do not. */
     fun isPre(s: String) = PRE.containsMatchIn(s)
 
-    /** A number with no letter or digit next to it: "(402)" and "-2" count, the digits of a commit hash do not. */
-    private val BUILD = Regex("""(?<![\p{L}\d])\d+(?![\p{L}\d])""")
+    /** The place of the pre-release channel of [s] in the usual order, or null for a channel with no fixed place ("nightly"). */
+    private fun channel(s: String): Int? = when (PRE.find(s)?.value?.lowercase()) {
+        "alpha" -> 0
+        "beta" -> 1
+        "pre", "prerelease", "preview" -> 2
+        "rc" -> 3
+        else -> null
+    }
 
-    private fun numbers(s: String): List<Long>? = NUMBERS.find(s)?.value?.let(::parts)
+    /** A number with no letter or digit after it. [builds] takes it only when what is before it fits. */
+    private val BUILD = Regex("""\d+(?![\p{L}\d])""")
 
-    private fun parts(run: String): List<Long> = run.split('.', '-').map { it.toLongOrNull() ?: Long.MAX_VALUE }
+    /** The end of the text before a number that counts although a letter touches it: "rc2", "beta02", "-p1", "-r4". */
+    private val BEFORE = Regex("""(?i)(?<![a-z])($WORDS|p|r)$""")
+    private const val LONGEST = 11
 
-    private fun builds(s: String, from: Int): List<Long> =
-        BUILD.findAll(s, from).map { it.value.toLongOrNull() ?: Long.MAX_VALUE }.toList()
+    private fun number(s: String): MatchResult? = NUMBERS.find(s) ?: NUMBER.find(s)
+
+    private fun numbers(s: String): List<Long>? = number(s)?.value?.let(::parts)
+
+    private fun parts(run: String): List<Long> = run.split('.', '-', '_').map { it.toLongOrNull() ?: Long.MAX_VALUE }
+
+    /**
+     * The numbers of [s] from [from] on that touch no letter: "(402)" and "-2" count, the digits of a commit hash do
+     * not. The number of a pre-release or patch word counts too ([BEFORE]).
+     */
+    private fun builds(s: String, from: Int): List<Long> = BUILD.findAll(s, from).filter { m ->
+        val i = m.range.first
+        i == 0 || !s[i - 1].isLetter() || BEFORE.containsMatchIn(s.substring(maxOf(0, i - LONGEST), i))
+    }.map { it.value.toLongOrNull() ?: Long.MAX_VALUE }.toList()
 
     private fun normal(s: String) = s.trim().lowercase().removePrefix("v")
 

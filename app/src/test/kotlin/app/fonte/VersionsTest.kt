@@ -37,6 +37,36 @@ class VersionsTest {
         assertTrue(Versions.higher("0.69.0(402)", "0.69.0(401)"))
     }
 
+    /** K-9 Mail and Thunderbird: the tag has a digit in the product name and "_" between the numbers. */
+    @Test fun underscoreTags() {
+        assertTrue(Versions.compare("K9MAIL_26_1", "26.0") > 0)
+        assertEquals(0, Versions.compare("K9MAIL_26_1", "26.1"))
+        assertTrue(Versions.compare("K9MAIL_27_0", "26.1") > 0)
+        assertEquals(0, Versions.compare("THUNDERBIRD_26_1", "26.1"))
+        assertTrue(Versions.compare("K9MAIL_26_2", "K9MAIL_26_1") > 0)
+        assertEquals(0, Versions.compare("77", "build-77"))
+        // The "b3" of a beta is no build number: the final release is not older than its beta.
+        assertEquals(0, Versions.compare("THUNDERBIRD_27_0b3", "27.0"))
+    }
+
+    @Test fun preReleaseChannelsAndNumbers() {
+        assertTrue(Versions.compare("4.0.0-beta-1", "4.0.0-alpha-3") > 0)
+        assertTrue(Versions.compare("3.3.0-preview-1", "3.3.0-beta-2") > 0)
+        assertTrue(Versions.compare("1.2.0-rc.1", "1.2.0-beta.3") > 0)
+        assertTrue(Versions.compare("1.2.0-beta.3", "1.2.0-rc.1") < 0)
+        assertTrue(Versions.compare("0.5.0-rc01", "0.5.0-beta04") > 0)
+        assertTrue(Versions.compare("1.2.0", "1.2.0-rc.3") > 0)
+        // A channel with no fixed place: the numbers decide, as before.
+        assertTrue(Versions.compare("1.2.0-beta.2", "1.2.0-dev.1") > 0)
+        // The number that touches the channel word counts.
+        assertTrue(Versions.compare("4.3-beta2", "4.3-beta1") > 0)
+        assertTrue(Versions.compare("2.0-rc1", "2.0-rc2") < 0)
+        assertTrue(Versions.compare("2.26.0alpha10", "2.26.0alpha9") > 0)
+        assertTrue(Versions.compare("3.6.4-p1", "3.6.4") > 0)
+        assertTrue(Versions.compare("1.0-r4", "1.0-r3") > 0)
+        assertEquals(0, Versions.compare("1.0-b4", "1.0"))
+    }
+
     @Test fun higherOnlyWithNumbers() {
         assertTrue(Versions.higher("2.0.1", "1.9.5"))
         assertFalse(Versions.higher("1.9.5", "2.0.1"))
