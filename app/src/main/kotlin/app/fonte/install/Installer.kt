@@ -207,8 +207,9 @@ class Installer(
         val waits = background && installed != null && (installed.installer == own || installed.updateOwner == own)
         // Installing Fonte itself ends this process: the other downloads and installs go first.
         if (pkg == own) _tasks.first { t -> t.none { (id, task) -> id != appId && task.busy } }
-        // Before the commit: its result may arrive at once and clear the task.
-        _tasks.update { it + (appId to if (waits) Task.Waiting else Task.Installing) }
+        // Before the commit: its result may arrive at once and clear the task. Not Waiting yet: a manual install can
+        // take the place of a task that waits, and it would write the file that commit() copies into the session.
+        _tasks.update { it + (appId to Task.Installing) }
         val sessionId = commit(file, archive, release.tag, appId, newPin, background, waits)
         Log.i(TAG, "Committed session $sessionId for $pkg ${archive.versionName}")
         return true
@@ -371,6 +372,8 @@ class Installer(
                     .setAppNotInteractingRequired()
                     .build()
                 val callback = sender(id, ACTION_WAIT, appId, tag, archive.versionCode, pin, background)
+                // The file is in the session now. Before the call: its callback can come at once.
+                _tasks.update { it + (appId to Task.Waiting) }
                 pi.waitForInstallConstraints(listOf(archive.packageName), constraints, callback, WAIT_MS)
             }
         } catch (e: Exception) {
