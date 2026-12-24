@@ -43,6 +43,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -73,7 +75,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: @Composabl
         modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 20.dp, bottom = 8.dp).heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).semantics { heading() })
         action()
     }
 }
@@ -180,8 +182,9 @@ fun AppIcon(pkg: String?, version: Long?, name: String, size: Dp) {
     if (bitmap != null) {
         Image(bitmap, contentDescription = null, modifier = Modifier.size(size))
     } else {
+        // Decoration, like the icon: a screen reader does not read the letter before each name.
         Box(
-            Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
             Text(

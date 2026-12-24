@@ -46,6 +46,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,7 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
     var error by remember(initial) { mutableStateOf<String?>(null) }
     var choices by remember(initial) { mutableStateOf(emptyList<Library.Choice>()) }
     val usable = remember(filter) { Apks.usable(filter) }
+    val failure = error
 
     fun submit(target: String = link, name: String? = null) {
         if (busy || target.isBlank() || !usable) return
@@ -142,7 +145,8 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onGo = { submit() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                // TalkBack reads the reason, not only "invalid input".
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { failure?.let { error(it) } },
             )
             Row(
                 Modifier.fillMaxWidth().toggleable(prerelease, role = Role.Switch) { prerelease = it }.padding(vertical = 12.dp),
@@ -182,7 +186,8 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
-                if (busy) LoadingIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("Add")
+                // The default colour: the button is disabled while it works, and "onPrimary" does not show on that.
+                if (busy) LoadingIndicator(Modifier.size(28.dp)) else Text("Add")
             }
         }
     }

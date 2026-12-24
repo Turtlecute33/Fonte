@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -307,9 +309,17 @@ private fun AppItem(row: Row, index: Int, count: Int, onOpen: () -> Unit, modifi
             when {
                 // A wait for install constraints or for the system prompt does not block a manual update (Review CRITIC-3).
                 task?.busy == true -> TaskIndicator(task)
-                row.update -> FilledTonalButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Update") }
-                installed == null && latest != null ->
-                    OutlinedButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Install") }
+                // The name of the app in the description: a screen reader else reads the same "Update" for each row.
+                row.update -> FilledTonalButton(
+                    onClick = { haptic.confirm(); context.app.installer.start(app.id) },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.semantics { contentDescription = "Update ${app.name}" },
+                ) { Text("Update") }
+                installed == null && latest != null -> OutlinedButton(
+                    onClick = { haptic.confirm(); context.app.installer.start(app.id) },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.semantics { contentDescription = "Install ${app.name}" },
+                ) { Text("Install") }
             }
         }
     }
@@ -366,8 +376,8 @@ private fun Empty(onAdd: () -> Unit, onImport: () -> Unit, modifier: Modifier = 
             Text("Add app")
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text("Import from Obtainium")
+        OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text("Import from Obtainium or Fonte", textAlign = TextAlign.Center)
         }
     }
 }
