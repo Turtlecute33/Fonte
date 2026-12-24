@@ -51,10 +51,14 @@ object GitLab : SourceApi {
         o.optJSONObject("assets")?.optJSONArray("links")?.let { links ->
             for (i in 0 until links.length()) {
                 val l = links.getJSONObject(i)
-                val url = l.optString("direct_asset_url").ifEmpty { l.optString("url") }
-                // The link title is free text ("Android APK"): then the file name comes from the URL (Review SOURCES-1).
+                val plain = l.optString("url")
+                val url = l.optString("direct_asset_url").ifEmpty { plain }
+                // The link title is free text ("Android APK"), and a permanent link can have no file name
+                // (".../downloads/apk"): the name is the first of title, download URL and plain URL that ends with
+                // ".apk" (Review SOURCES-1). Only the choice of the APK uses the name.
                 val title = l.optString("name")
-                if (url.isNotEmpty()) assets += Asset(if (title.endsWith(".apk", true)) title else fileName(url), url)
+                val name = listOf(title, fileName(url), fileName(plain)).firstOrNull { it.endsWith(".apk", true) } ?: fileName(url)
+                if (url.isNotEmpty()) assets += Asset(name, url)
             }
         }
         if (projectId != null) UPLOAD.findAll(description).forEach { m ->

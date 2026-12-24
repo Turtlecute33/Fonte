@@ -272,6 +272,9 @@ class SourcesTest {
         // A link title that is no file name, and a URL with a bad "%" escape: the name stays as it is.
         val odd = """[{"tag_name":"1","assets":{"links":[{"name":"Android","url":"https://h.example/dl/app-100%.apk"}]}}]"""
         assertEquals("app-100%.apk", GitLab.parse(odd, "h.example") { 1L }.single().assets.single().name)
+        // Forkyz: a permanent link with no file name; only the plain URL names the APK. The download uses the permanent link.
+        val permanent = """[{"tag_name":"v1","assets":{"links":[{"name":"Android APK Install File","direct_asset_url":"https://gitlab.com/o/r/-/releases/v1/downloads/apk","url":"https://gitlab.com/o/r/-/jobs/1/artifacts/raw/app-release.apk"}]}}]"""
+        assertEquals(Asset("app-release.apk", "https://gitlab.com/o/r/-/releases/v1/downloads/apk"), GitLab.parse(permanent, "gitlab.com") { 1L }.single().assets.single())
     }
 
     @Test fun fdroidSuggestedAndAbiGroups() {
