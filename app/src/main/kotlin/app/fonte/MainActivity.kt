@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (intent?.action != Intent.ACTION_SEND) return
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(2048) ?: return
+        // A CharSequence: some apps share styled text, which is no String.
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(2048)?.toString() ?: return
         nav.home()
         nav.sharedLink = Links.firstUrl(text) ?: text.trim()
     }
