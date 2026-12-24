@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -153,7 +154,13 @@ class Installer(
         // ends with a commit, or [onWait] gives it up.
         if (background && app.packageName != null && sessionWaits(app.packageName)) return false
         val release = app.latest ?: throw IOException("No release to install")
-        val archive = fetch(appId, release, file)
+        // The system stops the background job after some minutes. A download that needs longer would start again at
+        // each run and keep the apps after it, Fonte too, from their updates. Such a release is for the user to
+        // install: that job has a much higher limit.
+        val archive = if (!background) fetch(appId, release, file) else withTimeoutOrNull(BACKGROUND_MS) { fetch(appId, release, file) } ?: run {
+            refuse(appId, release.tag)
+            throw IOException("The download is too slow for a background update")
+        }
 
         val pkg = archive.packageName
         val installed = packages.info(pkg)
@@ -504,6 +511,7 @@ class Installer(
         private const val MAX_APK = 2L shl 30
         private const val TAIL = 256 shl 10
         private const val WAIT_MS = 24 * 3600_000L
+        private const val BACKGROUND_MS = 6 * 60_000L
         private const val GITHUB_API = "api.github.com"
         const val ACTION_WAIT = "app.fonte.action.WAIT"
         const val EXTRA_APP = "app.fonte.extra.APP"

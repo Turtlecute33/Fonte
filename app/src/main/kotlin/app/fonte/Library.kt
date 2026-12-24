@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import java.io.IOException
 
@@ -58,7 +59,9 @@ class Library(private val store: Store, private val packages: Packages, private 
         val app = store.app(id) ?: return@withContext
         val now = System.currentTimeMillis()
         try {
-            val c = Sources.check(app, ctx)
+            // A limit for the whole check: the index of a repo downloads with only a limit for a stall, and a slow
+            // server must not hold the check of the other apps and the background job.
+            val c = withTimeoutOrNull(CHECK_MS) { Sources.check(app, ctx) } ?: throw IOException("Timed out")
             Log.d(TAG, "Check ${app.id}: ${if (c is Check.Found) c.release?.tag ?: "no APK" else "not modified"}")
             when (c) {
                 Check.Same -> store.updateApp(id) { it.copy(checkedAt = now, error = null, installError = installErrorAfter(it, it.latest)) }
@@ -221,6 +224,7 @@ class Library(private val store: Store, private val packages: Packages, private 
     companion object {
         private const val TAG = "FonteLibrary"
         private const val PARALLEL = 8
+        private const val CHECK_MS = 3 * 60_000L
         const val NO_APK = "No APK for this device in the recent releases"
         private const val GITHUB_FRESH_MS = 3600_000L
         private const val MAX_TEXT = 200
