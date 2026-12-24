@@ -327,7 +327,9 @@ class Http(private val context: Context) : HttpGet {
                 NetworkException.ERROR_CONNECTION_RESET, NetworkException.ERROR_CONNECTION_CLOSED -> "Connection lost"
                 NetworkException.ERROR_NETWORK_CHANGED -> "The network changed"
                 NetworkException.ERROR_ADDRESS_UNREACHABLE -> "Server unreachable"
-                else -> e.message ?: "Network error"
+                // Android 17: Fonte does not ask for the local network permission (README Privacy). The engine has
+                // no code for this error, only the text.
+                else -> if (e.message?.contains("ERR_LOCAL_NETWORK_PERMISSION_MISSING") == true) "Android blocks Fonte on the local network" else e.message ?: "Network error"
             }
             return IOException(text, e)
         }

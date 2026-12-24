@@ -56,7 +56,8 @@ import java.util.zip.ZipFile
  * [Gate] decides the last three, and if the version is newer than the installed one.
  *
  * Sessions ask for no user action and for update ownership: later updates of apps Fonte installed need no prompt,
- * and other installers need the user's consent to update them. In the background the commit waits until the app
+ * unless the APK targets an old SDK (see setRequireUserAction), and other installers need the user's consent to update
+ * an app whose first install came from Fonte. Android gives no ownership at an update. In the background the commit waits until the app
  * is not in use (Android 14 install constraints). The result arrives in [InstallReceiver].
  */
 class Installer(
