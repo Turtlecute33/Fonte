@@ -97,14 +97,16 @@ class Packages(context: Context) {
 
         /**
          * Does an APK signed with [current] (rotation history [lineage]) fit the [pinned] certificate? One pinned
-         * certificate may be in the history (the developer rotated the key); several must all still sign. A pin with
-         * no certificate fits nothing.
+         * certificate may be in the history (the developer rotated the key), but the APK must have one signer: anyone
+         * can add a second signer to an APK that has only a v2 signature, with no key of the developer, and the pin
+         * would then follow to both. Several pinned certificates must all still sign. A pin with no certificate fits
+         * nothing.
          */
         fun matches(pinned: String, current: Set<String>, lineage: Set<String>): Boolean {
             val certs = pinned.split(',').filter { it.isNotEmpty() }.toSet()
             return when (certs.size) {
                 0 -> false
-                1 -> certs.first() in lineage
+                1 -> current.size == 1 && certs.first() in lineage
                 else -> certs == current
             }
         }

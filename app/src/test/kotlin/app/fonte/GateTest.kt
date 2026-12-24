@@ -37,6 +37,14 @@ class GateTest {
         assertEquals(Decision.Refuse("The APK is org.example.evil, not org.example.app"), d)
     }
 
+    /** Anyone can add a signer to an APK with only a v2 signature: a pin of one certificate does not fit two signers. */
+    @Test fun refusesAnAddedSigner() = runTest {
+        val both = Archive("org.example.app", 2, "2", setOf(old, other), setOf(old, other), file)
+        assertIs<Decision.Refuse>(Gate.decide(app(cert = old), both, null, noIndex))
+        // A pin of both certificates still fits both.
+        assertIs<Decision.Install>(Gate.decide(app(cert = Packages.pin(setOf(old, other))), both, null, noIndex))
+    }
+
     @Test fun refusesAnotherKey() = runTest {
         assertIs<Decision.Refuse>(Gate.decide(app(cert = old), archive(current = other), null, noIndex))
         // No pin in the list: the installed certificate is the pin.
