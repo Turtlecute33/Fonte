@@ -67,12 +67,15 @@ object Transfer {
         // The signing certificates that the user allows in Obtainium. One becomes the pin. Several mean "one of
         // these" there, but all certificates of a pin must sign here: they give no pin.
         val allowed = settings.str("allowedSigningCertHashes").orEmpty().split(' ', ',', ';', '\n').map { it.replace(":", "").trim() }.filter { it.isNotEmpty() }
-        val pin = allowed.singleOrNull()?.let(::cert)?.takeIf { ',' !in it }
+        // Obtainium gives an app that it never installed a temporary ID, which is no package name. Fonte keeps a
+        // pin only with a package name ([app.fonte.Library]), so such an entry has no pin.
+        val pkg = o.optString("id").takeIf(Links::isPackageName)
+        val pin = allowed.singleOrNull()?.let(::cert)?.takeIf { ',' !in it && pkg != null }
         Entry(
             url = url,
             hint = hint,
             unsupported = override != null && hint == null,
-            packageName = o.optString("id").takeIf(Links::isPackageName),
+            packageName = pkg,
             name = o.str("name")?.ifBlank { null },
             prerelease = settings.optBoolean("includePrereleases"),
             filter = if (regex.isNotEmpty() && settings.optBoolean("invertAPKFilter")) "!$regex" else regex,
