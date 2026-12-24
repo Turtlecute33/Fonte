@@ -87,8 +87,9 @@ android {
 }
 
 // No native code in the release APK. The only library with some is androidx.graphics.path (its PathIterator). Its
-// classes load the library on each Android version, so this is safe only while R8 removes each of them: a rule in
-// proguard-rules.pro stops the release build if one stays.
+// classes load the library on each Android version. The library's own rule keeps those with native methods in the
+// APK, but nothing calls them while R8 removes PathIteratorApi34Impl, the only way to them on this minSdk: a rule in
+// proguard-rules.pro stops the release build if that class stays.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.jniLibs.excludes.add("lib/*/libandroidx.graphics.path.so")
