@@ -32,17 +32,18 @@ object Links {
 
     fun isPackageName(s: String) = PACKAGE.matches(s)
 
-    /** The first web link in [text] (a browser shares "page title + link"). */
-    fun firstUrl(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ')', ';')
+    /**
+     * The first web link in [text] (a browser shares "page title + link"). The F-Droid client's scheme for repo links
+     * counts as https. fdroidrepo:// (no TLS) stays out.
+     */
+    fun firstUrl(text: String): String? = URL.find(text.replace(REPO_SCHEME, "https://"))?.value?.trimEnd('.', ',', ')', ';')
 
     /**
      * [text] may hold other words around the link (a shared page title). [hint] is a source kind from an import,
      * for self-hosted forges. Null when there is no link of a supported kind.
      */
     fun parse(text: String, hint: SourceKind? = null): Parsed? {
-        // The F-Droid client's scheme for repo links. fdroidrepo:// (no TLS) stays out.
-        val https = text.replace(REPO_SCHEME, "https://")
-        val raw = firstUrl(https) ?: https.trim().takeIf { BARE.containsMatchIn(it) }?.let { "https://$it" } ?: return null
+        val raw = firstUrl(text) ?: text.trim().takeIf { BARE.containsMatchIn(it) }?.let { "https://$it" } ?: return null
         // No port and no user: a source keeps only the host, so its requests would go to another server than the link names.
         val uri = runCatching { URI(raw) }.getOrNull()?.takeIf { it.port == -1 && it.rawUserInfo == null } ?: return null
         // "www." goes only from the known hosts: a self-hosted forge can serve only on www. (Review NETWORK-6).

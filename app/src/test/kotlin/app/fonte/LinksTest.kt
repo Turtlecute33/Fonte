@@ -76,6 +76,16 @@ class LinksTest {
         assertFailsWith<IllegalArgumentException> { Source(SourceKind.Repo, "h", "p/a.b", key.uppercase()) }
     }
 
+    /** Paste and share take the first link of a text: it must be the link that parse() takes. */
+    @Test fun firstUrlReadsTheRepoSchemeLikeParse() {
+        val key = "b7c2eefd8dac7806af67dfcd92eb18126bc08312a7f2d6f3862e46013c7a6135"
+        val text = "fdroidrepos://example.org/fdroid/repo?fingerprint=$key (or https://example.org/fdroid/repo)"
+        assertEquals("https://example.org/fdroid/repo?fingerprint=$key", Links.firstUrl(text))
+        assertEquals(Links.Parsed.Choose("example.org", "fdroid/repo", key), Links.parse(text))
+        assertEquals(Links.parse(text), Links.parse(Links.firstUrl(text)!!))
+        assertNull(Links.firstUrl("fdroidrepo://example.org/fdroid/repo?fingerprint=$key"))
+    }
+
     @Test fun unknownHostNeedsProbe() {
         assertEquals(Links.Parsed.Probe("git.example.org", listOf("team", "app", "releases")), Links.parse("https://git.example.org/team/app/releases"))
         // A self-hosted forge keeps "www." (Review NETWORK-6).
