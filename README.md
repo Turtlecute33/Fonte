@@ -36,10 +36,11 @@ run on GrapheneOS with "Restrict dynamic code loading" (memory and storage) on.
   pre-releases if you want them.
 - **Background updates**: a check every 3, 6, 12 or 24 hours. Apps that Fonte installed update
   silently while you do not use them. Apps that another store installed ask you once, through a
-  notification. You choose when these installs occur: never, only on an unmetered network such as
+  notification. An app that is made for an old Android version (a low target SDK) asks at each
+  update: this is a rule of Android. You choose when these installs occur: never, only on an unmetered network such as
   Wi-Fi (the default), or always. Tap the "Updated" notification to see the release notes.
-- **Fast checks**: HTTP/3 and HTTP/2, all apps at the same time, and a source with no change
-  answers with an empty "not modified" reply.
+- **Fast checks**: HTTP/3 and HTTP/2, all apps at the same time. GitHub, GitLab and F-Droid answer
+  with an empty "not modified" reply when nothing changed.
 - **Updates itself**: Fonte is always in its own list and updates like the other apps.
 - **Share to add**: share a repository link from your browser to Fonte.
 - **Import and export**: the Obtainium export (any version), and Fonte's own list with the pinned
@@ -58,25 +59,31 @@ Before Fonte installs an APK, the APK must:
 - be a valid, signed APK with native code (if any) for this device;
 - keep the package name that the app had before;
 - be signed with the pinned certificate. Fonte pins the certificate at the first install, or when
-  it adopts an app that is installed already. A key rotation (APK signature scheme v3) is followed.
-  For a new key with no rotation, remove the app from Fonte with *Also uninstall the app*, then add
+  it adopts an app that is installed already. At a first install from GitHub, GitLab, Codeberg or
+  Forgejo, nothing vouches for that certificate: Fonte trusts the first APK. The app page shows the
+  certificate, so that you can compare it with the one that the developer publishes. The pin
+  protects only when the signing key is private. A key rotation (APK signature scheme v3) is
+  followed. For a new key with no rotation, remove the app from Fonte with *Also uninstall the app*, then add
   it again;
-- at the first install from F-Droid or IzzyOnDroid, be in the repo's signed index. Fonte checks the
-  index with the repo key that the F-Droid client also uses.
+- at the first install from F-Droid or IzzyOnDroid, be in the repo's signed index, unless an
+  imported list gave the pinned certificate already. Fonte checks the index with the repo key that
+  the F-Droid client also uses.
 
 And also:
 
-- **Update ownership** (Android 14): other installers need your consent to update an app that
-  Fonte installed.
+- **Update ownership** (Android 14): other installers need your consent to update an app whose
+  first install came from Fonte. Android does not give this to an app that was installed before,
+  also after Fonte updates it.
 - **HTTPS only**, also after redirects. Only system CAs: a CA that you or an admin add is not
   trusted.
 - **The GitHub token** is optional; private repositories need one. Fonte shows the steps to make a
   fine-grained token with read-only access and nothing more. It is encrypted with an Android
-  Keystore key (StrongBox when available) and sent only to api.github.com, with each GitHub check:
-  GitHub links these checks to your account. A redirect to another host drops it. The token
+  Keystore key (StrongBox when available) and sent only to api.github.com, with each GitHub check and
+  each download of a GitHub app: GitHub links them to your account. A redirect to another host drops it. The token
   screen blocks screenshots.
 - **Release notes are plain text**. Fonte shows no HTML, and opens only https web pages.
-- **Memory tagging** (MTE) in sync mode on phones that have it, such as Pixel 8 and later.
+- **Memory tagging** (MTE) in sync mode, when the system has it on, for example GrapheneOS on
+  Pixel 8 and later. The stock Pixel system usually has it off.
 
 ## Privacy
 
@@ -87,6 +94,10 @@ And also:
   protects the update. When you add a link to an unknown host, Fonte asks that host if it runs
   GitLab, Forgejo or Gitea. An import makes no probe, but Fonte checks each imported source at
   once and then at each interval. A list can name self-hosted GitLab and Forgejo hosts.
+- Fonte also checks when you open it, if the last check is more than 30 minutes old. This occurs
+  with the background check off too.
+- On Android 17, Fonte cannot connect to a source or an APK host in the phone's own local network:
+  it does not ask for that permission.
 - Hosts that Fonte connects to:
   - GitHub: `api.github.com`, `github.com`, and the download hosts after a redirect
     (`*.githubusercontent.com`, for example `release-assets.githubusercontent.com`).
@@ -100,8 +111,10 @@ And also:
 - No cookies, no HTTP cache, and a User-Agent with no device data. Fonte sends back the ETag of
   the last answer of each source, so that a source with no change answers "not modified". A source
   can use the ETag to see that two checks come from the same phone.
-- Fonte keeps connection data in its private storage: the hosts that support HTTP/3, so that the
-  first request after a restart is fast. This data is not in a backup.
+- Fonte keeps connection data in its private storage, so that the first request after a restart
+  is fast: the hosts that support HTTP/2 or HTTP/3, the alternative address that each host gave,
+  and the phone's last local address. Like an ETag, a source can use it to see that two checks
+  come from the same phone. This data is not in a backup.
 - The clipboard is read only when you tap Paste, and when you save a GitHub token: if the
   clipboard holds the token, Fonte clears it.
 - Notifications do not show on a locked phone that has a screen lock, and do not go to a watch or a
@@ -138,7 +151,8 @@ After the first start, allow Fonte to install apps when Android asks.
 
 ## Build
 
-Requirements: JDK 21 and the Android SDK with platform 37.
+Requirements: JDK 21 and the Android SDK with platform 37. The pinned dependency checksums are for
+macOS: on Linux or Windows, Gradle stops at the `aapt2` file of that system.
 
 ```sh
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew :app:assembleDebug :app:testDebugUnitTest
