@@ -96,10 +96,15 @@ class Notifier(private val context: Context) {
         .setVisibility(Notification.VISIBILITY_SECRET)
         .setLocalOnly(true)
 
+    /**
+     * The launcher intent: it brings the task to the front as it is. No "clear top": a system install prompt that is
+     * open above the activity would close with no result.
+     */
     private fun openApp() = PendingIntent.getActivity(
         context,
         0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -108,7 +113,7 @@ class Notifier(private val context: Context) {
         context,
         0,
         Intent().setClassName(context, OPEN_APP).setIdentifier(appId).putExtra(EXTRA_APP, appId)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE,
     )
 

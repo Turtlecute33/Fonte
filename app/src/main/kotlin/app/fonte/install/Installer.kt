@@ -70,6 +70,12 @@ class Installer(
     private val scope: CoroutineScope,
 ) {
     sealed interface Task {
+        /**
+         * False while the task waits for something outside Fonte. The user can then start the install again, and the
+         * new install takes the place of this one: a wait that never ends must not hold the app (or Fonte's own update).
+         */
+        val busy: Boolean get() = true
+
         /** A download: [total] is 0 when the length is not known. */
         sealed interface Progress : Task {
             val done: Long
@@ -83,7 +89,17 @@ class Installer(
         data object Installing : Task
 
         /** Background install: written, waits until the app is not in use ([onWait]). */
-        data object Waiting : Task
+        data object Waiting : Task {
+            override val busy get() = false
+        }
+
+        /**
+         * The system prompt for the install is open. It can go with no answer and no result: the user removes the
+         * task from the recent apps, or a policy closes the prompt.
+         */
+        data object Asking : Task {
+            override val busy get() = false
+        }
     }
 
     private val _tasks = MutableStateFlow<Map<String, Task>>(emptyMap())
@@ -110,10 +126,10 @@ class Installer(
 
     /**
      * Installs from the UI, in a [DownloadJob] when possible: then the download goes on when the user leaves Fonte.
-     * A second tap while a task runs does nothing. A background install that waits gives way (review CRITIC-3).
+     * A second tap while a task runs does nothing. A task that is not [Task.busy] gives way (review CRITIC-3).
      */
     fun start(appId: String) {
-        if (_tasks.value[appId].let { it != null && it !is Task.Waiting }) return
+        if (_tasks.value[appId]?.busy == true) return
         val size = store.app(appId)?.latest?.assets?.firstOrNull()?.size ?: 0
         // schedule() makes binder calls: not on the main thread.
         scope.launch { if (!withContext(Dispatchers.IO) { DownloadJob.schedule(context, appId, size) }) install(appId, background = false) }
@@ -125,7 +141,7 @@ class Installer(
      */
     suspend fun install(appId: String, background: Boolean): Boolean {
         synchronized(_tasks) {
-            if (_tasks.value[appId].let { it != null && (background || it !is Task.Waiting) }) return true
+            if (_tasks.value[appId].let { it != null && (background || it.busy) }) return true
             _tasks.update { it + (appId to Task.Downloading(0, 0)) }
         }
         val file = File(dir, "${Packages.sha256(appId.toByteArray()).take(16)}.apk")
@@ -190,7 +206,7 @@ class Installer(
         val own = context.packageName
         val waits = background && installed != null && (installed.installer == own || installed.updateOwner == own)
         // Installing Fonte itself ends this process: the other downloads and installs go first.
-        if (pkg == own) _tasks.first { t -> t.none { (id, task) -> id != appId && task !is Task.Waiting } }
+        if (pkg == own) _tasks.first { t -> t.none { (id, task) -> id != appId && task.busy } }
         // Before the commit: its result may arrive at once and clear the task.
         _tasks.update { it + (appId to if (waits) Task.Waiting else Task.Installing) }
         val sessionId = commit(file, archive, release.tag, appId, newPin, background, waits)
@@ -388,7 +404,7 @@ class Installer(
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 if (!withContext(Dispatchers.IO) { isSystemActivity(confirm) }) return
                 if (visible) {
-                    _tasks.update { it + (appId to Task.Installing) }
+                    _tasks.update { it + (appId to Task.Asking) }
                     _confirmations.trySend(confirm)
                 } else {
                     // The session waits for the user's tap on the notification; the list shows the update meanwhile.
@@ -418,9 +434,12 @@ class Installer(
                 // An older session that commit() gave up: the task is of the new install.
                 if (sessions[appId].let { it != null && it != sessionId }) return
                 clear(appId)
-                // The user said no, or a background install waited too long: not an error.
-                if (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT) return
-                val text = failure(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+                // The user said no, or a background install waited too long: not an error. But the system also says
+                // "aborted" when its app verification blocks the APK: that is a refusal, and the user must see it.
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                val blocked = status == PackageInstaller.STATUS_FAILURE_ABORTED && message?.startsWith(VERIFICATION) == true
+                if (!blocked && (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT)) return
+                val text = failure(status, message)
                 // The system refused the APK: background runs do not download this release again, and their
                 // notification names the app.
                 val tag = intent.getStringExtra(EXTRA_TAG)
@@ -496,6 +515,7 @@ class Installer(
     }
 
     private fun failure(status: Int, message: String?): String = when (status) {
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "Blocked by the app verification of the system"
         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Blocked by the system"
         PackageInstaller.STATUS_FAILURE_CONFLICT -> "Conflicts with the installed app (other signing key?)"
         PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not compatible with this device"
@@ -513,6 +533,9 @@ class Installer(
         private const val WAIT_MS = 24 * 3600_000L
         private const val BACKGROUND_MS = 6 * 60_000L
         private const val GITHUB_API = "api.github.com"
+
+        /** The start of the status message when the package verifier or the developer verification refuses an APK. */
+        private const val VERIFICATION = "INSTALL_FAILED_VERIFICATION"
         const val ACTION_WAIT = "app.fonte.action.WAIT"
         const val EXTRA_APP = "app.fonte.extra.APP"
         const val EXTRA_TAG = "app.fonte.extra.TAG"

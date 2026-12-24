@@ -221,6 +221,7 @@ fun taskText(context: Context, task: Installer.Task): String = when (task) {
         else "Checking the ${task.repo} index"
     Installer.Task.Installing -> "Installing…"
     Installer.Task.Waiting -> "Installs when the app is not in use"
+    Installer.Task.Asking -> "Waits for your answer to the system"
 }
 
 /** The text under an APK name filter that [app.fonte.source.Apks.usable] refuses. */

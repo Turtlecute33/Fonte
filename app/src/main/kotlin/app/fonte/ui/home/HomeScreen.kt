@@ -76,7 +76,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fonte.Library
 import app.fonte.Row
 import app.fonte.app
-import app.fonte.install.Installer
 import app.fonte.ui.AppIcon
 import app.fonte.ui.GroupItem
 import app.fonte.ui.IMPORT_TYPES
@@ -302,8 +301,8 @@ private fun AppItem(row: Row, index: Int, count: Int, onOpen: () -> Unit, modifi
         ) {
             Spacer(Modifier.width(12.dp))
             when {
-                // A wait for install constraints does not block a manual update (Review CRITIC-3).
-                task != null && task !is Installer.Task.Waiting -> TaskIndicator(task)
+                // A wait for install constraints or for the system prompt does not block a manual update (Review CRITIC-3).
+                task?.busy == true -> TaskIndicator(task)
                 row.update -> FilledTonalButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Update") }
                 installed == null && latest != null ->
                     OutlinedButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Install") }

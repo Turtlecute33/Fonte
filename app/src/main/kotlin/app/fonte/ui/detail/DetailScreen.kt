@@ -291,8 +291,8 @@ private fun Actions(row: Row) {
     val latest = t.latest
     val installed = row.installed
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
-        // A wait for install constraints does not block a manual update (Review CRITIC-3).
-        if (task != null && task !is Installer.Task.Waiting) {
+        // A wait for install constraints or for the system prompt does not block a manual update (Review CRITIC-3).
+        if (task?.busy == true) {
             val d = task as? Installer.Task.Progress
             if (d != null && d.total > 0) {
                 LinearWavyProgressIndicator(progress = { (d.done.toFloat() / d.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
@@ -308,7 +308,7 @@ private fun Actions(row: Row) {
             )
             return@Column
         }
-        if (task is Installer.Task.Waiting) {
+        if (task != null) {
             Text(
                 taskText(context, task),
                 style = MaterialTheme.typography.bodyMedium,
