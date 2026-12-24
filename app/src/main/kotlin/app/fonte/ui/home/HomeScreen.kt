@@ -136,14 +136,16 @@ fun HomeScreen(nav: Navigator) {
         if (uri != null) scope.launch {
             val first = added() == 0
             val text = importFile(context, uri, app)
-            snackbar.showSnackbar(text)
+            // Before the message: it holds this coroutine for some seconds, and a tap on another screen ends it.
             if (first && added() > 0) askNotifications()
+            snackbar.showSnackbar(text)
         }
     }
 
     val (updates, installed, missing) = remember(rows) {
         Triple(rows.filter { it.update }, rows.filter { !it.update && it.installed != null }, rows.filter { it.installed == null })
     }
+    val problems = remember(installed) { installed.count { it.app.problem != null } }
     // Only Fonte itself, with nothing to do: the start screen shows, with its import button.
     val empty = rows.all { Library.isSelf(it.app) && !it.update && it.task == null }
     val list = rememberLazyListState()
@@ -162,6 +164,8 @@ fun HomeScreen(nav: Navigator) {
                             checking -> "Checking…"
                             empty -> "No apps"
                             updates.isNotEmpty() -> if (updates.size == 1) "1 update" else "${updates.size} updates"
+                            // Not "Up to date" when a check or an install of an installed app failed.
+                            problems > 0 -> if (problems == 1) "1 problem" else "$problems problems"
                             installed.isNotEmpty() -> "Up to date"
                             else -> if (rows.size == 1) "1 app" else "${rows.size} apps"
                         },

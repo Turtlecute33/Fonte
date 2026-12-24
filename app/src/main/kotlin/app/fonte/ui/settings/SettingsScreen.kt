@@ -82,8 +82,20 @@ fun SettingsScreen(nav: Navigator) {
             snackbar.showSnackbar(text)
         }
     }
+    /** Without the permission, the "Tap to install" and "updates" notifications of the background check never show. */
+    fun askNotifications() {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { snackbar.showSnackbar(importFile(context, uri, app)) }
+        if (uri != null) scope.launch {
+            val before = app.store.apps.size
+            val text = importFile(context, uri, app)
+            // An import here is the only way to add apps that did not ask before.
+            if (app.store.apps.size > before && app.store.settings.background) askNotifications()
+            snackbar.showSnackbar(text)
+        }
     }
 
     Scaffold(topBar = { Bar("Settings", onBack = nav::back) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
@@ -97,9 +109,7 @@ fun SettingsScreen(nav: Navigator) {
             val count = if (s.background) 3 else 1
             SwitchItem(0, count, "Check in the background", s.background, { v ->
                 set { it.copy(background = v) }
-                if (v && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                if (v) askNotifications()
             })
             if (s.background) {
                 GroupItem(1, count) {
