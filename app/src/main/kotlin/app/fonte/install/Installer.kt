@@ -215,6 +215,8 @@ class Installer(
         val waits = background && installed != null && (installed.installer == own || installed.updateOwner == own)
         // Installing Fonte itself ends this process: the other downloads and installs go first.
         if (pkg == own) _tasks.first { t -> t.none { (id, task) -> id != appId && task.busy } }
+        // Removed from the list during the download: nothing installs (as at the end of a wait, review T-M1).
+        if (store.app(appId) == null) return false
         // Before the commit: its result may arrive at once and clear the task. Not Waiting yet: a manual install can
         // take the place of a task that waits, and it would write the file that commit() copies into the session.
         _tasks.update { it + (appId to Task.Installing) }
