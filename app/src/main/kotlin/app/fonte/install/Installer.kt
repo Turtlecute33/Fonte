@@ -273,27 +273,32 @@ class Installer(
     }
 
     /**
-     * F-Droid lists one version code per ABI build. Reads the end of each file (a few hundred KB) to see which ABIs it
-     * carries, and orders the builds: this device's main ABI, then no native code, then other ABIs it runs. Empty when
-     * each probe shows only other ABIs: then nothing downloads (review INSTALL-3).
+     * F-Droid lists one version code per ABI build. Reads the end of each file (a few hundred KB; up to [TAIL] times 8
+     * for an app with a large ZIP directory) to see which ABIs it carries, and orders the builds: this device's main
+     * ABI, then no native code, then a build that no probe could read, then other ABIs it runs. A build that is not
+     * known comes before one that is known to be second best: a wrong guess costs one download, because [fits] sends
+     * the install on to the next build. Empty when each probe shows only other ABIs: then nothing downloads (review
+     * INSTALL-3).
      */
     private suspend fun byAbi(assets: List<Asset>): List<Asset> = coroutineScope {
         val abis = Build.SUPPORTED_ABIS.toList()
         val probed = assets.map { a ->
             async {
                 val found = runCatching {
-                    val r = http.get(a.url, mapOf("Range" to "bytes=-$TAIL"), maxBytes = TAIL + 1024)
-                    if (r.code == 206) ZipAbis.fromTail(r.body, ZipAbis.totalFromContentRange(r.header("Content-Range")) ?: -1) else null
+                    listOf(TAIL, TAIL shl 3).firstNotNullOfOrNull { tail ->
+                        val r = http.get(a.url, mapOf("Range" to "bytes=-$tail"), maxBytes = tail + 1024)
+                        if (r.code == 206) ZipAbis.fromTail(r.body, ZipAbis.totalFromContentRange(r.header("Content-Range")) ?: -1) else null
+                    }
                 }.getOrNull()
                 a to found
             }
         }.awaitAll()
         probed.mapNotNull { (a, found) ->
             val rank = when {
-                found == null -> 3
+                found == null -> 2
                 found.isEmpty() -> 1
                 abis.first() in found -> 0
-                found.any { it in abis } -> 2
+                found.any { it in abis } -> 3
                 else -> return@mapNotNull null
             }
             a to rank
