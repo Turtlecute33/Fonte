@@ -107,6 +107,11 @@ class FonteApp : Application() {
                     .collect { packages.refresh(it) }
             }
             notifier.setUp()
+            // An "updates" notification of an earlier process can be old: the apps were updated or removed since.
+            // The collector below sees only changes after this start.
+            notifier.refreshUpdates(
+                store.apps.filter { a -> a.packageName?.let(packages.installed.value::get)?.let { Versions.hasUpdate(a, it.versionCode, it.versionName) } == true }.map { it.name },
+            )
             UpdateJob.schedule(this@FonteApp, store.settings, replace = false)
         }
         // The loaded settings are not a change: a replace moves the next check and stops a running job. So only the
