@@ -221,7 +221,8 @@ class Library(private val store: Store, private val packages: Packages, private 
         val reselect = before.prerelease != prerelease || before.apkFilter != filter.trim()
         store.updateApp(id) {
             val options = it.copy(prerelease = prerelease, apkFilter = filter.trim(), autoUpdate = autoUpdate)
-            if (reselect) options.copy(latest = null, etag = null) else options
+            // The error too: "No APK" was the answer for the old choice.
+            if (reselect) options.copy(latest = null, etag = null, error = null) else options
         }
         if (reselect) check(id)
     }

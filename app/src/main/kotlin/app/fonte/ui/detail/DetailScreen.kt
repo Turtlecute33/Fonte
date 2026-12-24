@@ -131,7 +131,11 @@ fun DetailScreen(id: String, nav: Navigator) {
                 val installed = row.installed
                 val items = buildList {
                     add("Installed" to (installed?.let { "${it.versionName} (${it.versionCode})" } ?: "Not installed"))
-                    add("Latest" to (latest?.let { r -> r.version + (r.date?.let { " · " + ago(it) } ?: "") } ?: if (t.checkedAt == 0L) "Not checked yet" else "Not found"))
+                    add("Latest" to (latest?.let { r -> r.version + (r.date?.let { " · " + ago(it) } ?: "") } ?: when {
+                        t.error?.startsWith(Library.NO_APK) == true -> "Not found"
+                        t.checkedAt == 0L -> "Not checked yet"
+                        else -> "Not known"
+                    }))
                     add("Source" to "${t.source.label} · ${t.source.path}")
                     add("Checked" to if (t.checkedAt > 0) ago(t.checkedAt) else "Never")
                 }
@@ -367,7 +371,7 @@ private fun Security(row: Row) {
                 "Signing certificate (SHA-256)",
                 cert?.split(',')?.joinToString("\n\n") { c -> c.uppercase().chunked(16).joinToString("\n") { it.chunked(2).joinToString(":") } }
                     ?: "Pinned at the first install",
-                subtitleLines = 8,
+                subtitleLines = Int.MAX_VALUE,
                 mono = cert != null,
             ) {
                 if (cert != null) IconButton(onClick = { copy(context, "Certificate", cert) }) { Icon(Icons.Copy, contentDescription = "Copy") }
