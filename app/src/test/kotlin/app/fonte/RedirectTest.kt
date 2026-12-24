@@ -3,7 +3,9 @@ package app.fonte
 import app.fonte.net.Http
 import app.fonte.net.Http.Hop
 import org.junit.Test
+import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** Where a redirect may go, and where the token may go with it. */
 class RedirectTest {
@@ -29,6 +31,14 @@ class RedirectTest {
             assertEquals(Hop.Refuse, Http.nextHop(api, "https:///no-host", credentials))
             assertEquals(Hop.Refuse, Http.nextHop(api, "https://exa mple.com/", credentials))
             assertEquals(Hop.Refuse, Http.nextHop(api, "/relative", credentials))
+        }
+    }
+
+    /** The first address of each request, before the engine sees it. */
+    @Test fun onlyHttpsAddressesWithAHostAreAllowed() {
+        Http.requireHttps("https://example.org/a.apk")
+        for (url in listOf("http://example.org/a.apk", "ftp://example.org/a.apk", "https:///a.apk", "example.org", "https://a b/")) {
+            assertFailsWith<IOException>(url) { Http.requireHttps(url) }
         }
     }
 

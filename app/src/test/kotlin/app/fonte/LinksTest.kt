@@ -20,6 +20,11 @@ class LinksTest {
         assertNull(known("https://github.com/o/.."))
         assertNull(known("https://gitlab.com/a/./b"))
         assertEquals(Source(SourceKind.GitHub, "github.com", "o/.r"), known("https://github.com/o/.r"))
+        // An encoded "/", "?" or "#" in a name would change the path of the API request.
+        for (name in listOf("r%2F..%2F..%2Fx", "r%3Fa", "r%23a")) assertNull(Links.parse("https://github.com/o/$name"), name)
+        // A host that only looks like GitHub is another host: it gets a probe, and never the token.
+        assertEquals(Links.Parsed.Probe("evilgithub.com", listOf("o", "r")), Links.parse("https://evilgithub.com/o/r"))
+        assertEquals(Links.Parsed.Probe("github.com.evil.example", listOf("o", "r")), Links.parse("https://github.com.evil.example/o/r"))
     }
 
     @Test fun gitlabWithSubgroups() {

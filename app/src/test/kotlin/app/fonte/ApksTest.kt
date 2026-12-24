@@ -66,6 +66,8 @@ class ApksTest {
             assertEquals(listOf("x$f.apk"), rank(names("x$f.apk"), f), f)
         }
         assertTrue(Apks.slow("a".repeat(201)))
+        // Rules that no filter above needs: five repeats with no group, a comment group, and "]" first in a negated class.
+        for (f in listOf(".*.*.*.*.*#", "(?#x)a", "(?:[^]a)])+?b")) assertTrue(Apks.slow(f), f)
         assertEquals(emptyList(), rank(names("a".repeat(197) + ".apk")))
     }
 
