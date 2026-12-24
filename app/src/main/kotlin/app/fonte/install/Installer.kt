@@ -213,11 +213,14 @@ class Installer(
                 throw IOException("Refused: the download does not match the published SHA-256")
             }
             _tasks.update { it + (appId to Task.Installing) }
-            val archive = read(file, d.sha256) ?: run {
+            // Both calls parse the file in this process, before the pin check. A hostile APK can make them throw, also
+            // an Error: a signing block or a ZIP directory that is larger than the heap. Such a file is refused like each
+            // other bad APK, so that it cannot end the process at each background run.
+            val (archive, fits) = runCatching { read(file, d.sha256)?.let { it to fits(file) } }.getOrNull() ?: run {
                 refuse(appId, release.tag)
                 throw IOException("Not a valid signed APK")
             }
-            if (fits(file)) return archive
+            if (fits) return archive
         }
         if (release.assets.isEmpty()) throw IOException("No APK to install")
         refuse(appId, release.tag)
