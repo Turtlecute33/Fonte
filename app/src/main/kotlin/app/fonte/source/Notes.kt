@@ -10,7 +10,7 @@ object Notes {
 
     // No opening bracket inside: a failed match stops at the next one, so long runs stay linear.
     private val IMAGE = Regex("""!\[[^\[\]]*]\([^()]*\)""")
-    private val LINK = Regex("""\[([^\[\]]+)]\([^()]*\)""")
+    private val LINK = Regex("""\[([^\[\]]*)]\([^()]*\)""")
     private val TAG = Regex("<[^<>]+>")
     private val EMPHASIS = Regex("""(\*\*|__|~~|`)""")
     private val HEADING = Regex("""(?m)^#{1,6}\s*""")

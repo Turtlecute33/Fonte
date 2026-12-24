@@ -274,6 +274,8 @@ class SourcesTest {
         assertEquals("New\n\n• Bold item \n• tag & more\n\nEnd", n)
         assertTrue(Notes.plain("x".repeat(7000)).length <= 6001)
         assertEquals("a\n-b\n  • c", Notes.plain("a\n-b\n  - c"))
+        // A badge is an image in a link: nothing of it stays.
+        assertEquals("Get it", Notes.plain("[![badge](https://x/b.svg)](https://x/get) Get it"))
     }
 
     /** Before the fix, 125,000 "<" (GitHub's limit for a release text) took 12 s on a laptop. */
