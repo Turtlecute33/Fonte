@@ -103,6 +103,10 @@ androidComponents {
                         SigningConfigInfo(storeFile, store, alias, key, "PKCS12")
                     },
             )
+            // Signature scheme v3: for this minSdk the plugin then writes v3 and no v2. With v2 only, anyone can add
+            // a second signer to the APK, with no key of the developer: such a copy installs, but can never take a
+            // real update. v3 allows one signer. An installed v2 release updates to it: the certificate is the same.
+            variant.signingConfig.enableV3Signing.set(true)
         }
     }
 }
