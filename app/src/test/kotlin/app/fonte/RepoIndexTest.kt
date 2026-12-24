@@ -81,6 +81,24 @@ class RepoIndexTest {
         }
     }
 
+    @Test fun refusesASignatureFileThatGrowsTooLarge() {
+        // JarFile reads and keeps each META-INF signature file before it checks a signature: 2 MiB here, about 2 KB in the jar.
+        val bomb = File.createTempFile("entry", ".jar")
+        try {
+            ZipOutputStream(bomb.outputStream()).use { out ->
+                for ((name, bytes) in listOf("META-INF/MANIFEST.MF" to "Manifest-Version: 1.0\r\n\r\n".toByteArray(), "META-INF/A.SF" to ByteArray(2 shl 20), "entry.json" to "{}".toByteArray())) {
+                    out.putNextEntry(java.util.zip.ZipEntry(name))
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+            assertTrue(bomb.length() < 64 shl 10)
+            assertFailsWith<java.io.IOException> { RepoIndex.readEntry(bomb, RepoIndex.REPO_CERTS.getValue(SourceKind.FDroid)) }
+        } finally {
+            bomb.delete()
+        }
+    }
+
     @Test fun refusesAForgedCertificatePath() {
         val jar = fixture("forged-entry.jar")
         // The repo certificate is in the entry's certificates: a check of "is it one of them" accepts this jar.

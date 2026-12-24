@@ -123,7 +123,7 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
 
         /**
          * entry.jar is about 3 KB, and entry.json in it is smaller. The limits stop a compressed file that grows to
-         * fill the memory: the jar is read before its signature is known.
+         * fill the memory: the jar is read before its signature is known. [MAX_ENTRY] is for all its entries together.
          */
         private const val MAX_JAR = 64 shl 10
         private const val MAX_ENTRY = 1 shl 20
@@ -138,6 +138,13 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
          * [SecurityException] while it is read.
          */
         fun readEntry(jar: File, cert: String): Index = JarFile(jar, true).use { j ->
+            // Before the first read: that read makes JarFile load and keep each signature file of META-INF, before it
+            // checks a signature. So all entries together share the limit of entry.json.
+            var left = MAX_ENTRY.toLong()
+            for (x in j.entries()) {
+                if (x.size !in 0..left) throw IOException("entry.json is too large")
+                left -= x.size
+            }
             val e = j.getJarEntry("entry.json") ?: throw IOException("No entry.json in entry.jar")
             // A read to the end of the entry, so that the signature is checked; one byte more shows an entry that is too large.
             val bytes = j.getInputStream(e).use { it.readNBytes(MAX_ENTRY + 1) }
