@@ -28,6 +28,23 @@ class ApksTest {
         assertEquals(listOf("app-release.apk", "app-debug.apk"), rank(names("app-debug.apk", "app-release.apk")))
     }
 
+    @Test fun testKeyAndUnsignedBuildsRankLast() {
+        assertEquals("OwnDroid-v8.4.1.apk", rank(names("OwnDroid-v8.4.1-testkey.apk", "OwnDroid-v8.4.1.apk")).first())
+        assertEquals("Stario-v2.16.apk", rank(names("Stario-v2.16-debug.apk", "Stario-v2.16-unsigned.apk", "Stario-v2.16.apk")).first())
+        // The only build stays a candidate, and the signed copy of an unsigned build is no unsigned build.
+        assertEquals(listOf("app-unsigned.apk"), rank(names("app-unsigned.apk")))
+        assertEquals("app-release-unsigned-signed.apk", rank(names("app-debug.apk", "app-release-unsigned-signed.apk", "app-release-unsigned.apk")).first())
+    }
+
+    /** LocalSend names its builds arm32v7 and arm64v8, and lists the 32-bit one first. */
+    @Test fun armNamesWithAVersion() {
+        val a = names("LocalSend-1.19.1-android-arm32v7.apk", "LocalSend-1.19.1-android-arm64v8.apk", "LocalSend-1.19.1-android-x64.apk")
+        assertEquals(setOf("armeabi-v7a"), Apks.abisIn(a[0].name))
+        assertEquals(setOf("arm64-v8a"), Apks.abisIn(a[1].name))
+        assertEquals(listOf(a[1].name, a[0].name), rank(a))
+        assertEquals(listOf(a[1].name), rank(a, abis = listOf("arm64-v8a")))
+    }
+
     @Test fun filterAndInvertedFilter() {
         val a = names("app-fdroid-arm64-v8a.apk", "app-play-arm64-v8a.apk")
         assertEquals(listOf("app-fdroid-arm64-v8a.apk"), rank(a, "fdroid"))

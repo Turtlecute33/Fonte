@@ -5,18 +5,19 @@ import app.fonte.data.Asset
 /**
  * Picks the APKs of a release that fit this device: the user's filter first, then the name. A name that names only
  * ABIs this device cannot run is out. The device's main ABI ranks first, then universal builds, then other ABIs
- * the device runs; debug builds rank last.
+ * the device runs; debug builds, and builds that are unsigned or signed with a test key, rank last.
  */
 object Apks {
     private val ABI_WORDS = listOf(
-        "arm64-v8a" to listOf("arm64-v8a", "arm64v8a", "arm64", "aarch64", "armv8a", "armv8"),
-        "armeabi-v7a" to listOf("armeabi-v7a", "armeabiv7a", "armeabi", "armv7a", "armv7", "arm32", "arm"),
+        "arm64-v8a" to listOf("arm64-v8a", "arm64v8a", "arm64v8", "arm64", "aarch64", "armv8a", "armv8"),
+        "armeabi-v7a" to listOf("armeabi-v7a", "armeabiv7a", "armeabi", "armv7a", "armv7", "arm32v7", "arm32", "arm"),
         "x86_64" to listOf("x86_64", "x86-64", "x64", "amd64"),
         "x86" to listOf("x86", "i686", "i386"),
     )
     private val WORDS = ABI_WORDS.associate { (abi, words) -> abi to words.map { Regex("(?<![a-z0-9])${Regex.escape(it)}(?![a-z0-9])") } }
     private val UNIVERSAL = Regex("(?<![a-z0-9])(universal|all|fat|noarch)(?![a-z0-9])")
-    private val DEBUG = Regex("(?<![a-z0-9])debug(?![a-z0-9])")
+    /** Not for release. "unsigned-signed" is the signed copy of an unsigned build. */
+    private val DEBUG = Regex("(?<![a-z0-9])(debug|testkey|unsigned(?![-_.]signed))(?![a-z0-9])")
 
     /** The ABIs a file name names. Longer names win first, so "x86_64" does not count as "x86". */
     fun abisIn(fileName: String): Set<String> {
