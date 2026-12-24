@@ -68,6 +68,19 @@
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />
 
+        <!-- No telemetry from the platform's HttpEngine (Cronet). By default it sends data on the engine and on a
+             sample of the requests of each app to the system's statistics service. Cronet reads this entry from a
+             service with this name; the service has no class and is never started. -->
+        <service
+            android:name="android.net.http.MetaDataHolder"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <meta-data
+                android:name="android.net.http.EnableTelemetry"
+                android:value="false" />
+        </service>
+
         <service
             android:name=".work.UpdateJob"
             android:exported="false"
