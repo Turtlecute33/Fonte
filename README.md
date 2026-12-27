@@ -129,7 +129,7 @@ And also:
 
 ## Download
 
-Get the APK from [Releases](https://github.com/Turtlecute33/Fonte/releases). Fonte is new software.
+Get the APK from [Releases](https://github.com/Turtlecute33/Fonte/releases).
 Report problems in [Issues](https://github.com/Turtlecute33/Fonte/issues).
 
 Before you install, check the signing certificate. Its SHA-256 fingerprint is:
