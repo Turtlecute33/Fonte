@@ -1,5 +1,5 @@
-// The "add to Fonte" page. With a link after "#": opens Fonte with it. With no link: makes the link and the badge
-// for a developer. No request leaves this page. Text from the address goes into the page only as text, and the one
+// The "add to Fonte" page. With a link after "#": opens Fonte with it. With no link: makes the link and the code
+// of the badge for a developer. No request leaves this page. Text from the address goes into the page only as text, and the one
 // address that the page opens always starts with "fonte://add/".
 "use strict";
 
@@ -76,17 +76,16 @@ function showOpen(rest) {
   for (const id of ["open-stuck", "open-desktop", "open-copy"]) $(id).hidden = true;
   $("open-button").hidden = !request || !android;
   $("open-check").hidden = !request;
-  $("open-label").hidden = !request;
   if (!request) {
     $("open-title").textContent = "This link is not correct";
-    $("open-link").textContent = "The address has no app link after the #, or the link has characters that do not show.";
+    $("open-link").textContent = "No app link after the #, or the link has characters that do not show.";
     return;
   }
-  $("open-title").textContent = "Add this app to Fonte";
+  $("open-title").textContent = "Add to Fonte";
   $("open-link").textContent = request.link.replace(/^https:\/\//i, "");
   const chips = [];
-  if (request.prerelease) chips.push("With pre-releases");
-  if (request.filter) chips.push("APK filter: " + request.filter);
+  if (request.prerelease) chips.push("Pre-releases");
+  if (request.filter) chips.push("Filter: " + request.filter);
   for (const text of chips) $("open-options").appendChild(Object.assign(document.createElement("li"), { textContent: text }));
   $("open-button").setAttribute("href", deep);
   if (!android) {
@@ -106,7 +105,7 @@ function showOpen(rest) {
   setTimeout(() => ($("open-stuck").hidden = left), 1800);
 }
 
-// ---------------------------------------------------------------- the guide for developers
+// ---------------------------------------------------------------- the link maker for developers
 
 const LINK = /^(?:(?:https?|fdroidrepos):\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/\S+$/i;
 
@@ -115,6 +114,7 @@ function showMake() {
   const filter = $("filter").value.trim();
   const prerelease = $("prerelease").checked;
   const badge = document.querySelector("input[name=badge]:checked").value;
+  const format = document.querySelector("input[name=format]:checked").value;
 
   const badLink = typed !== "" && !LINK.test(typed);
   let badFilter = false;
@@ -129,18 +129,18 @@ function showMake() {
   const rest = write(badLink || !typed ? SAMPLE : typed, prerelease, badFilter ? "" : filter);
   const web = PAGE + "#" + rest;
   const image = BADGES + badge + ".svg";
-  $("out-html").textContent = `<a href="${web.replace(/&/g, "&amp;")}"><img src="${image}" alt="Get it on Fonte" height="80"></a>`;
-  $("out-md").textContent = `[![Get it on Fonte](${image})](${web})`;
-  $("out-web").textContent = web;
-  $("out-app").textContent = "fonte://add/" + rest;
+  $("out").textContent = {
+    html: `<a href="${web.replace(/&/g, "&amp;")}"><img src="${image}" alt="Get it on Fonte" height="80"></a>`,
+    md: `[![Get it on Fonte](${image})](${web})`,
+    link: web,
+  }[format];
   $("preview").setAttribute("href", "#" + rest);
   $("preview-badge").setAttribute("src", "../badge/" + badge + ".svg");
 }
 
-/** Shows [text] below a field with a problem, in the place of the help text of the field. */
+/** Shows [text] below a field with a problem. */
 function mark(id, bad, text) {
   $(id).setAttribute("aria-invalid", String(bad));
-  $(id + "-help").hidden = bad;
   $(id + "-error").hidden = !bad;
   $(id + "-error").textContent = bad ? text : "";
 }
@@ -150,9 +150,7 @@ async function copy(text, button) {
     await navigator.clipboard.writeText(text);
   } catch {
     // No clipboard access (an old browser, or a page that is not on https): select the text, for a manual copy.
-    const target = button.dataset.copy && $(button.dataset.copy);
-    if (!target) return;
-    getSelection().selectAllChildren(target);
+    if (button.id === "copy") getSelection().selectAllChildren($("out"));
     return;
   }
   const label = button.textContent;
@@ -168,18 +166,17 @@ async function copy(text, button) {
 
 function show() {
   const rest = location.hash.slice(1);
-  // "#format" is a place in the guide, and no app link.
-  const open = rest !== "" && !document.getElementById(rest);
+  const open = rest !== "";
   if ($("open").hidden === open) scrollTo(0, 0);
   $("open").hidden = !open;
   $("make").hidden = open;
-  document.title = open ? "Add to Fonte" : "Add to Fonte: a button for your app";
+  document.title = open ? "Add to Fonte" : "A Fonte button for your app";
   if (open) showOpen(rest);
   else showMake();
 }
 
 $("form").addEventListener("input", showMake);
 $("form").addEventListener("submit", (event) => event.preventDefault());
-for (const button of document.querySelectorAll(".copy")) button.addEventListener("click", () => copy($(button.dataset.copy).textContent, button));
+$("copy").addEventListener("click", () => copy($("out").textContent, $("copy")));
 addEventListener("hashchange", show);
 show();
