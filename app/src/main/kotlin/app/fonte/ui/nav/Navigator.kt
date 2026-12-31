@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import app.fonte.transfer.AddLink
 
 /** The back stack. A ViewModel, so it survives configuration changes. Every route is in it at most once. */
 class Navigator : ViewModel() {
@@ -12,8 +13,8 @@ class Navigator : ViewModel() {
 
     val backStack: List<Route> get() = stack
 
-    /** A link shared to the app; the home screen opens the add sheet with it. */
-    var sharedLink by mutableStateOf<String?>(null)
+    /** A link that another app shared or opened; the home screen opens the add sheet with it. */
+    var request by mutableStateOf<AddLink.Request?>(null)
 
     /** Opens [route]. When it is in the stack already, goes back to it instead. */
     fun go(route: Route) {

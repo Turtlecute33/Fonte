@@ -75,6 +75,7 @@ import app.fonte.ui.nav.Navigator
 import app.fonte.ui.openLink
 import app.fonte.ui.taskText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -94,7 +95,7 @@ fun DetailScreen(id: String, nav: Navigator) {
     }
     val t = row.app
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { app.installer.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { app.installer.messages.collectLatest { snackbar.showSnackbar(it) } }
     var removing by rememberSaveable { mutableStateOf(false) }
     var editingFilter by rememberSaveable { mutableStateOf(false) }
     var allNotes by rememberSaveable { mutableStateOf(false) }
@@ -130,7 +131,9 @@ fun DetailScreen(id: String, nav: Navigator) {
                 val latest = t.latest
                 val installed = row.installed
                 val items = buildList {
-                    add("Installed" to (installed?.let { "${it.versionName} (${it.versionCode})" } ?: "Not installed"))
+                    // A code host does not tell the package: the app can be on the phone.
+                    add("Installed" to (installed?.let { "${it.versionName} (${it.versionCode})" }
+                        ?: if (t.packageName == null) "Not known before the first install" else "Not installed"))
                     add("Latest" to (latest?.let { r -> r.version + (r.date?.let { " · " + ago(it) } ?: "") } ?: when {
                         t.error?.startsWith(Library.NO_APK) == true -> "Not found"
                         t.checkedAt == 0L -> "Not checked yet"

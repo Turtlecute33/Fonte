@@ -84,6 +84,23 @@ class VersionsTest {
         assertFalse(Versions.isPre("v3.1: Preferences for Devices"))
     }
 
+    /** A title is free text: only a channel word next to the version, or one in the tag too, makes a pre-release. */
+    @Test(timeout = 5_000) fun isPreFromATitle() {
+        assertFalse(Versions.isPre("1.0.0", "RimDroid v1.0.0 - Out of beta, RimWorld 1.7.5041"))
+        assertFalse(Versions.isPre("v2.1.5", "v2.1.5 - Swipe media preview"))
+        for (title in listOf("Nightly v1.100.36 (Chromium 156.0.8078.48)", "Beta v1.103.58", "2.0 beta 1", "v1.4.3-rc0", "1.0_beta", "1.2 (beta)", "Nightly") +
+            listOf("v1.2.3 [Beta]", "v1.2.3 – Beta", "v1.2.3（Beta）", "v1.2.3: Beta", "v1.2.3+beta", "2024-11-01 Nightly") +
+            listOf("Meshtastic Android 2.6.35 (35131) alpha", "K-9 Mail 6.0 beta", "2FAS 5.0 beta", "v2.0 pre-release")) {
+            assertTrue(Versions.isPre("v1", title), title)
+        }
+        assertTrue(Versions.isPre("v3.0-beta1", "Version 3.0: the first public beta"))
+        // The flag of the source decides when only the tag names a channel.
+        assertFalse(Versions.isPre("v3.0-beta1", "Version 3.0"))
+        // A hostile title stays fast.
+        for (c in listOf("_", " ", "(", "1.", "beta", "a")) Versions.isPre("v1", c.repeat(500_000) + "x beta")
+        assertFalse(Versions.isPre("v1", "1" + "_".repeat(500_000) + "x beta"))
+    }
+
     @Test fun dateTags() {
         assertTrue(Versions.compare("2024-11-01", "2024-10-01") > 0)
         assertTrue(Versions.compare("r2024-11-01", "2024.10.01") > 0)

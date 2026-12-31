@@ -36,6 +36,27 @@ class ApksTest {
         assertEquals("app-release-unsigned-signed.apk", rank(names("app-debug.apk", "app-release-unsigned-signed.apk", "app-release-unsigned.apk")).first())
     }
 
+    /** Builds for another device or a test channel come first by name, and most have the package and key of the normal build. */
+    @Test fun normalBuildBeforeSpecialOnes() {
+        fun first(vararg n: String) = rank(names(*n)).first()
+        assertEquals("app-foss-normal-release.apk", first("app-foss-automotive-release.apk", "app-foss-normal-release.apk"))
+        assertEquals("gamenative-v1.4.2.apk", first("gamenative-v1.4.2-legacy-xr.apk", "gamenative-v1.4.2.apk"))
+        assertEquals("KernelSU_Next_v3.0.0_32967-release.apk", first("KernelSU_Next_v3.0.0-spoofed_32967-release.apk", "KernelSU_Next_v3.0.0_32967-release.apk"))
+        assertEquals("florisboard-0.5.0-stable.apk", first("florisboard-0.5.0-preview.apk", "florisboard-0.5.0-stable.apk"))
+        // A 64-bit legacy build still comes before a 32-bit one, and a debug build after a beta.
+        assertEquals("app-legacy-arm64-v8a.apk", first("app-armeabi-v7a.apk", "app-legacy-arm64-v8a.apk"))
+        assertEquals("b-beta-release.apk", first("b-beta-debug.apk", "b-beta-release.apk"))
+        // Debug builds stay last, also with the main ABI in the name.
+        assertEquals("app-beta.apk", first("app-arm64-v8a-debug.apk", "app-beta.apk"))
+        assertEquals("app-beta-universal.apk", first("app-arm64-v8a-debug.apk", "app-beta-universal.apk"))
+        assertEquals("app-armeabi-v7a.apk", first("app-arm64-v8a-debug.apk", "app-armeabi-v7a.apk"))
+        // Only such builds: the order of the source stays, also for "beta32", and the only build stays a candidate.
+        assertEquals(listOf("N-Zik-beta.apk", "N-Zik-beta32.apk"), rank(names("N-Zik-beta.apk", "N-Zik-beta32.apk")))
+        assertEquals(listOf("app-tv.apk"), rank(names("app-tv.apk")))
+        // Part of a longer word is no such build.
+        assertEquals("betaflight-1.apk", first("betaflight-1.apk", "betaflight-2.apk"))
+    }
+
     /** LocalSend names its builds arm32v7 and arm64v8, and lists the 32-bit one first. */
     @Test fun armNamesWithAVersion() {
         val a = names("LocalSend-1.19.1-android-arm32v7.apk", "LocalSend-1.19.1-android-arm64v8.apk", "LocalSend-1.19.1-android-x64.apk")

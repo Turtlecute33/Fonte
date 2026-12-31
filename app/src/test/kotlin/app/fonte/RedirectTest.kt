@@ -42,6 +42,14 @@ class RedirectTest {
         }
     }
 
+    /** The user reads only the name of an error of the engine, not its log text. */
+    @Test fun engineErrorsAreShort() {
+        assertEquals("Connection lost", Http.other("Exception in CronetUrlRequest: net::ERR_CONNECTION_ABORTED, ErrorCode=11, InternalErrorCode=-103, Retryable=false"))
+        assertEquals("Network error (ERR_CERT_DATE_INVALID)", Http.other("Exception in CronetUrlRequest: net::ERR_CERT_DATE_INVALID, ErrorCode=11"))
+        assertEquals("Android blocks Fonte on the local network", Http.other("net::ERR_LOCAL_NETWORK_PERMISSION_MISSING"))
+        for (text in listOf(null, "", "Something else")) assertEquals("Network error", Http.other(text))
+    }
+
     @Test fun restartSendsNoAuthorizationInAnyCase() {
         val headers = mapOf("authorization" to "Bearer t", "AUTHORIZATION" to "Bearer t", "Accept" to "application/octet-stream")
         assertEquals(mapOf("Accept" to "application/octet-stream"), Http.withoutAuth(headers))

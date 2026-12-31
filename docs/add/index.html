@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No request to another host, no inline script, no cookies. The link of the app is after "#": a browser does not send that part to the server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0F2A2E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#E6F1F2" media="(prefers-color-scheme: light)">
+<title>Add to Fonte</title>
+<meta name="description" content="A button that adds your Android app to Fonte, the open-source app updater. Make the link and the badge for your README or website.">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="add.css">
+<script src="add.js" defer></script>
+</head>
+<body>
+
+<svg class="defs" aria-hidden="true" width="0" height="0">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B6E7A"/><stop offset=".55" stop-color="#134650"/><stop offset="1" stop-color="#0F2A2E"/>
+    </linearGradient>
+    <symbol id="logo" viewBox="18 18 72 72">
+      <rect x="18" y="18" width="72" height="72" rx="20" fill="url(#tile)"/>
+      <path fill="#7FD8E4" d="M54,29 C54,29 36,48.5 36,62 A18,18 0 0,0 72,62 C72,48.5 54,29 54,29 Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- With a link after "#": the page that a button opens on a phone. -->
+<main id="open" class="open" hidden>
+  <div class="spring" aria-hidden="true"><i></i><i></i><i></i><svg class="mark"><use href="#logo"/></svg></div>
+  <p class="eyebrow">Fonte · app updater for Android</p>
+  <h1 id="open-title">Add this app to Fonte</h1>
+  <div class="source">
+    <span id="open-label" class="label">Source</span>
+    <code id="open-link"></code>
+    <ul id="open-options" class="chips"></ul>
+  </div>
+  <p id="open-check" class="hint">Add an app only if you trust its developer: Fonte installs what this source publishes. Check that this is the source that you expect. Fonte shows it again before it adds the app.</p>
+  <a id="open-button" class="button primary" href="#">Open in Fonte</a>
+  <button id="open-copy" class="button primary" type="button" hidden>Copy the link for your phone</button>
+  <p id="open-desktop" class="note" hidden>Fonte is an Android app. Open this page on your phone, then tap <b>Open in Fonte</b>.</p>
+  <p id="open-stuck" class="note" hidden>Nothing occurred? Tap <b>Open in Fonte</b>. If Fonte is not on this phone, get it first, then come back to this page.</p>
+  <div class="row">
+    <a class="button tonal" href="https://github.com/Turtlecute33/Fonte/releases/latest" rel="noopener">Get Fonte</a>
+    <a class="button text" href="https://github.com/Turtlecute33/Fonte#readme" rel="noopener">What is Fonte?</a>
+  </div>
+  <p class="fine">This page sends nothing: no analytics, no cookies, and the link stays in your browser.<br>
+    Are you a developer? <a href="./">Make a button for your app.</a></p>
+</main>
+
+<!-- With no link: the guide for developers. -->
+<main id="make" class="make">
+  <header class="hero">
+    <div class="spring small" aria-hidden="true"><i></i><i></i><i></i><svg class="mark"><use href="#logo"/></svg></div>
+    <p class="eyebrow">Fonte · for developers</p>
+    <h1>One tap from your README<br>to your app in Fonte.</h1>
+    <p class="lead">Put a button on your website or in your README. A visitor with
+      <a href="https://github.com/Turtlecute33/Fonte#readme" rel="noopener">Fonte</a> taps it, sees your source, and taps Add.
+      Fonte then installs your releases and keeps them up to date, straight from your repository.</p>
+    <noscript><p class="note">This page needs JavaScript to make the link. You can also write it by hand: see <a href="#format">the format</a>.</p></noscript>
+  </header>
+
+  <section class="tool" aria-labelledby="tool-title">
+    <form id="form" class="panel" autocomplete="off">
+      <h2 id="tool-title"><span class="step">1</span>Your app</h2>
+      <label for="link">Link to your app</label>
+      <input id="link" type="url" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://github.com/owner/repo">
+      <p id="link-help" class="help">A repository on GitHub, GitLab, Codeberg, Forgejo or Gitea, an app page on F-Droid or IzzyOnDroid, or an F-Droid repo link with its fingerprint.</p>
+      <p id="link-error" class="help bad" role="alert" hidden></p>
+
+      <label class="switch" for="prerelease">
+        <span>Include pre-releases<small>For a beta channel. The user can change it.</small></span>
+        <input id="prerelease" type="checkbox" role="switch">
+      </label>
+
+      <label for="filter">APK name filter <small>optional</small></label>
+      <input id="filter" type="text" spellcheck="false" autocapitalize="off" maxlength="200" placeholder="for example: -fdroid">
+      <p id="filter-help" class="help">A regular expression, for a release with more than one app or build. <code>!</code> in front: names that do not match. Fonte selects the build for the processor without a filter.</p>
+      <p id="filter-error" class="help bad" role="alert" hidden></p>
+
+      <fieldset>
+        <legend>Badge</legend>
+        <label class="pick"><input type="radio" name="badge" value="get-it-on-fonte" checked><img src="../badge/get-it-on-fonte.svg" alt="Dark badge" height="62"></label>
+        <label class="pick"><input type="radio" name="badge" value="get-it-on-fonte-light"><img src="../badge/get-it-on-fonte-light.svg" alt="Light badge" height="62"></label>
+      </fieldset>
+    </form>
+
+    <div class="panel result">
+      <h2><span class="step">2</span>Copy it</h2>
+      <div class="snippet">
+        <div class="bar"><span>HTML <small>README or website</small></span><button type="button" class="copy" data-copy="out-html">Copy</button></div>
+        <pre><code id="out-html"></code></pre>
+      </div>
+      <div class="snippet">
+        <div class="bar"><span>Markdown</span><button type="button" class="copy" data-copy="out-md">Copy</button></div>
+        <pre><code id="out-md"></code></pre>
+      </div>
+      <div class="snippet">
+        <div class="bar"><span>Link <small>opens in each browser</small></span><button type="button" class="copy" data-copy="out-web">Copy</button></div>
+        <pre><code id="out-web"></code></pre>
+      </div>
+      <div class="snippet">
+        <div class="bar"><span>App link <small>where a custom scheme is permitted</small></span><button type="button" class="copy" data-copy="out-app">Copy</button></div>
+        <pre><code id="out-app"></code></pre>
+      </div>
+
+      <h2><span class="step">3</span>Test it</h2>
+      <p class="help">Open this page on a phone with Fonte, then tap your button.</p>
+      <a id="preview" class="preview" href="#"><img id="preview-badge" src="../badge/get-it-on-fonte.svg" alt="Get it on Fonte" height="80"></a>
+    </div>
+  </section>
+
+  <section id="format" class="doc">
+    <h2>The format</h2>
+    <dl>
+      <dt><code>fonte://add/<var>link</var></code></dt>
+      <dd>The app link: Fonte opens its Add sheet with <var>link</var> in it. <var>link</var> is each link that the sheet reads. You can write it as it is, or percent-encode it.</dd>
+      <dt><code>https://fonte.turtlecute.org/add/#<var>link</var></code></dt>
+      <dd>The same, as a web link. Use it where a custom scheme is removed (a README on GitHub, most forums). This page opens Fonte.</dd>
+      <dt><code>?prerelease=1</code></dt>
+      <dd>Option: the <i>Include pre-releases</i> switch is on.</dd>
+      <dt><code>&amp;filter=<var>regex</var></code></dt>
+      <dd>Option: the APK name filter. Percent-encode the value.</dd>
+    </dl>
+    <p>Example with the two options:<br><code class="wrap">fonte://add/https%3A%2F%2Fgithub.com%2Fowner%2Frepo?prerelease=1&amp;filter=-fdroid</code></p>
+  </section>
+
+  <section class="doc grid">
+    <div>
+      <h2>Safe for your users</h2>
+      <p>A link only fills the Add sheet. Fonte adds nothing and installs nothing until the user taps. The sheet tells the user that the link comes from outside, and shows the source that Fonte reads from it. Fonte reads no app name and no certificate from a link.</p>
+    </div>
+    <div>
+      <h2>Works with Obtainium links</h2>
+      <p>Fonte also opens <code>obtainium://add/…</code> and <code>obtainium://app/…</code>. If you have a “Get it on Obtainium” button, it works with Fonte with no change: Android asks the user which app opens it.</p>
+    </div>
+    <div>
+      <h2>Private</h2>
+      <p>This page loads no script and no font from another host, and it has no analytics. Your link is after the <code>#</code>, and a browser does not send that part to the server. To make no request to this host from your page, copy the badge file into your repository.</p>
+    </div>
+  </section>
+
+  <footer class="fine">
+    <a href="https://github.com/Turtlecute33/Fonte/blob/main/docs/add-link.md" rel="noopener">Full reference</a> ·
+    <a href="../badge/get-it-on-fonte.svg">Badge (dark)</a> ·
+    <a href="../badge/get-it-on-fonte-light.svg">Badge (light)</a> ·
+    <a href="https://github.com/Turtlecute33/Fonte" rel="noopener">Source (GPL-3.0)</a>
+  </footer>
+</main>
+
+</body>
+</html>

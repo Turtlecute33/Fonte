@@ -14,6 +14,7 @@ import app.fonte.Library
 import app.fonte.data.Asset
 import app.fonte.data.Release
 import app.fonte.data.Store
+import app.fonte.data.TrackedApp
 import app.fonte.net.Http
 import app.fonte.work.DownloadJob
 import app.fonte.work.Notifier
@@ -96,7 +97,8 @@ class Installer(
         }
 
         /**
-         * The system prompt for the install is open. It can go with no answer and no result: the user removes the
+         * The system prompt for the install is open, or it opens when Fonte is in front the next time (notifications
+         * off). It can go with no answer and no result: the user removes the
          * task from the recent apps, or a policy closes the prompt.
          */
         data object Asking : Task {
@@ -140,7 +142,7 @@ class Installer(
 
     /**
      * Downloads, checks and commits the latest release of [appId]. True when the install was committed or nothing
-     * was needed; false on an error (stored in the app's install error).
+     * was needed; false on an error (stored in the app's install error), or when a background install may not go on.
      */
     suspend fun install(appId: String, background: Boolean): Boolean {
         synchronized(_tasks) {
@@ -152,8 +154,7 @@ class Installer(
         val file = File(dir, "${Packages.sha256(appId.toByteArray()).take(16)}.apk")
         var committed = false
         return try {
-            withContext(Dispatchers.IO) { committed = run(appId, file, background) }
-            true
+            withContext(Dispatchers.IO) { run(appId, file, background).also { committed = it == true } } != null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -172,8 +173,11 @@ class Installer(
         }
     }
 
-    /** True when a session was committed; its result clears the task. */
-    private suspend fun run(appId: String, file: File, background: Boolean): Boolean {
+    /**
+     * True when a session was committed; its result clears the task. False when nothing was needed. Null when a
+     * background install may not go on ([mayInstall]): the update stays for the user.
+     */
+    private suspend fun run(appId: String, file: File, background: Boolean): Boolean? {
         val app = store.app(appId) ?: return false
         // A session from an earlier process still waits until the app is not in use: no second download. Its wait
         // ends with a commit, or [onWait] gives it up.
@@ -216,8 +220,11 @@ class Installer(
         val waits = background && installed != null && (installed.installer == own || installed.updateOwner == own)
         // Installing Fonte itself ends this process: the other downloads and installs go first.
         if (pkg == own) _tasks.first { t -> t.none { (id, task) -> id != appId && task.busy } }
-        // Removed from the list during the download: nothing installs (as at the end of a wait, review T-M1).
-        if (store.app(appId) == null) return false
+        // Removed from the list during the download: nothing installs. In the background the rule is the one at the end
+        // of a wait ([onWait], review T-M1), and an app that the user uninstalled gets no install prompt.
+        val entry = store.app(appId) ?: return false
+        if (background && installed == null) return false
+        if (background && !mayInstall(entry, release.tag)) return null
         // Before the commit: its result may arrive at once and clear the task. Not Waiting yet: a manual install can
         // take the place of a task that waits, and it would write the file that commit() copies into the session.
         _tasks.update { it + (appId to Task.Installing) }
@@ -226,11 +233,17 @@ class Installer(
         return true
     }
 
+    /** May release [tag] of [app] still install in the background? The user can change this during a download or a wait. */
+    private fun mayInstall(app: TrackedApp, tag: String) =
+        app.autoUpdate && store.settings.background && store.settings.autoInstall && app.latest?.tag == tag
+
     /**
      * Downloads the first candidate APK that fits this device and reads it. Code hosts: the first [MAX_TRIES] ranked
      * APKs, so that a hostile release cannot cause many downloads (review SOURCES-10).
      */
     private suspend fun fetch(appId: String, release: Release, file: File): Archive {
+        val expected = store.app(appId)?.packageName
+        var other: Archive? = null
         val candidates = if (release.assets.size > 1 && release.code != null) byAbi(release.assets) else release.assets.take(MAX_TRIES)
         for (asset in candidates) {
             // The API URL needs the token; it works for private repositories, the browser URL does not.
@@ -253,10 +266,15 @@ class Installer(
             // other bad APK, so that it cannot end the process at each background run.
             val (archive, fits) = runCatching { read(file, d.sha256)?.let { it to fits(file) } }.getOrNull() ?: run {
                 refuse(appId, release.tag)
-                throw IOException("Not a valid signed APK")
+                // Android gives no reason: it also cannot read an APK for a newer Android version.
+                throw IOException("The APK is not valid, or it needs a newer Android version")
             }
-            if (fits) return archive
+            // Another package next to the one of this app ("-stable" next to "-preview"): the next file can be the right one.
+            if (fits && (expected == null || archive.packageName == expected)) return archive
+            if (fits && other == null) other = archive
         }
+        // No file has the package: [Gate] refuses this one, and its text names both packages.
+        other?.let { return it }
         if (release.assets.isEmpty()) throw IOException("No APK to install")
         refuse(appId, release.tag)
         throw IOException("No build for this device's processor (${Build.SUPPORTED_ABIS.first()})")
@@ -337,13 +355,13 @@ class Installer(
     }
 
     /**
-     * True when a session for [pkg] can still wait for install constraints: it is not committed, no wait is longer
-     * than [WAIT_MS], and a reboot ends each wait. Another session is one that a stopped process or an install prompt
+     * True when a session for [pkg] can still wait for install constraints: it is not committed, a wait ends some hours
+     * before [SESSION_MS], and a reboot ends each wait. Another session is one that a stopped process or an install prompt
      * with no answer left behind; [commit] gives it up.
      */
     private fun sessionWaits(pkg: String): Boolean {
         val now = System.currentTimeMillis()
-        val limit = minOf(WAIT_MS, SystemClock.elapsedRealtime())
+        val limit = minOf(SESSION_MS, SystemClock.elapsedRealtime())
         return installer.mySessions.any { it.appPackageName == pkg && !it.isCommitted && now - it.createdMillis < limit }
     }
 
@@ -376,7 +394,7 @@ class Installer(
                         session.fsync(out)
                     }
                 }
-                if (!waits) session.commit(sender(id, null, appId, tag, archive.versionCode, pin, background))
+                if (!waits) session.commit(sender(id, null, appId, tag, archive.versionCode, archive.versionName, pin, background))
             }
             // The system holds the callback, so the wait also ends well after this process ends. Not
             // commitSessionAfterInstallConstraintsAreMet: it waits in this process, and all its waits share one
@@ -386,7 +404,7 @@ class Installer(
                     .setAppNotForegroundRequired()
                     .setAppNotInteractingRequired()
                     .build()
-                val callback = sender(id, ACTION_WAIT, appId, tag, archive.versionCode, pin, background)
+                val callback = sender(id, ACTION_WAIT, appId, tag, archive.versionCode, archive.versionName, pin, background)
                 // The file is in the session now. Before the call: its callback can come at once.
                 _tasks.update { it + (appId to Task.Waiting) }
                 pi.waitForInstallConstraints(listOf(archive.packageName), constraints, callback, WAIT_MS)
@@ -402,13 +420,14 @@ class Installer(
      * The callback to [InstallReceiver] for [sessionId]: its result, or with [ACTION_WAIT] the end of the wait for
      * install constraints. The action makes the two separate PendingIntents.
      */
-    private fun sender(sessionId: Int, action: String?, appId: String, tag: String, code: Long, pin: String, background: Boolean): IntentSender {
+    private fun sender(sessionId: Int, action: String?, appId: String, tag: String, code: Long, name: String, pin: String, background: Boolean): IntentSender {
         val intent = Intent(context, InstallReceiver::class.java)
             .setAction(action)
             .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
             .putExtra(EXTRA_APP, appId)
             .putExtra(EXTRA_TAG, tag)
             .putExtra(EXTRA_CODE, code)
+            .putExtra(EXTRA_NAME, name)
             .putExtra(EXTRA_CERT, pin)
             .putExtra(EXTRA_BACKGROUND, background)
         // Mutable: the system adds the status extras. Explicit, so no other app can receive it.
@@ -432,7 +451,9 @@ class Installer(
                 if (older) return
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 if (!withContext(Dispatchers.IO) { isSystemActivity(confirm) }) return
-                if (visible) {
+                // With notifications off, the prompt of an install that the user started waits for the next time that
+                // Fonte is in front: else the install would end with no trace.
+                if (visible || !background && !notifier.enabled) {
                     watchSessions()
                     _tasks.update { it + (appId to Task.Asking) }
                     _confirmations.trySend(confirm)
@@ -462,6 +483,8 @@ class Installer(
             else -> {
                 notifier.cancelConfirm(sessionId)
                 if (older) return
+                // The user said no in the system prompt: no second dialog.
+                val asked = _tasks.value[appId] is Task.Asking
                 clear(appId)
                 // The user said no, or a background install waited too long: not an error. But the system also says
                 // "aborted" when its app verification blocks the APK: that is a refusal, and the user must see it.
@@ -473,7 +496,11 @@ class Installer(
                 // notification names the app.
                 val tag = intent.getStringExtra(EXTRA_TAG)
                 store.updateApp(appId) { it.copy(installError = text, refusedTag = tag) }
-                if (visible) messages.tryEmit("$name: $text")
+                if (!visible) return
+                // Developer verification: the system has a screen that tells the reason and what the user can do.
+                val why = if (blocked && !background && !asked) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else null
+                if (why != null && withContext(Dispatchers.IO) { isSystemActivity(why) }) _confirmations.trySend(why)
+                else messages.tryEmit("$name: $text")
             }
         }
     }
@@ -493,18 +520,19 @@ class Installer(
         store.awaitLoaded()
         val app = store.app(appId)
         val tag = intent.getStringExtra(EXTRA_TAG).orEmpty()
-        val allowed = app != null && app.autoUpdate && store.settings.background && store.settings.autoInstall && app.latest?.tag == tag
+        val allowed = app != null && mayInstall(app, tag)
         val committed = withContext(Dispatchers.IO) {
             val pi = installer
             // Gone: a newer install gave it up, and the task is of that install.
             val session = pi.getSessionInfo(sessionId) ?: return@withContext null
             val code = intent.getLongExtra(EXTRA_CODE, 0)
+            val name = intent.getStringExtra(EXTRA_NAME).orEmpty()
             val pin = intent.getStringExtra(EXTRA_CERT).orEmpty()
             // The version gate again: the wait can be a day long. An app that was removed in that time gets no
             // install prompt, and one that another installer updated is not installed a second time.
-            val older = session.appPackageName?.let(packages::info)?.let { it.versionCode < code } == true
+            val older = session.appPackageName?.let(packages::info)?.let { Gate.newer(code, name, it) } == true
             val ok = met && allowed && older && runCatching {
-                pi.openSession(sessionId).use { it.commit(sender(sessionId, null, appId, tag, code, pin, background = true)) }
+                pi.openSession(sessionId).use { it.commit(sender(sessionId, null, appId, tag, code, name, pin, background = true)) }
             }.onFailure { Log.w(TAG, "Commit after the wait failed: ${it.javaClass.simpleName}") }.isSuccess
             if (!ok) runCatching { pi.abandonSession(sessionId) }
             ok
@@ -587,7 +615,9 @@ class Installer(
         private const val MAX_TRIES = 3
         private const val MAX_APK = 2L shl 30
         private const val TAIL = 256 shl 10
-        private const val WAIT_MS = 24 * 3600_000L
+        private const val SESSION_MS = 24 * 3600_000L
+        /** The timer of the system stops in deep sleep: a margin, so that a wait ends before [sessionWaits] gives it up. */
+        private const val WAIT_MS = SESSION_MS - 6 * 3600_000L
         private const val BACKGROUND_MS = 6 * 60_000L
         private const val GITHUB_API = "api.github.com"
 
@@ -597,6 +627,7 @@ class Installer(
         const val EXTRA_APP = "app.fonte.extra.APP"
         const val EXTRA_TAG = "app.fonte.extra.TAG"
         const val EXTRA_CODE = "app.fonte.extra.CODE"
+        const val EXTRA_NAME = "app.fonte.extra.NAME"
         const val EXTRA_CERT = "app.fonte.extra.CERT"
         const val EXTRA_BACKGROUND = "app.fonte.extra.BACKGROUND"
     }

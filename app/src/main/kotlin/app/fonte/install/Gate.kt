@@ -1,6 +1,7 @@
 package app.fonte.install
 
 import app.fonte.data.TrackedApp
+import app.fonte.source.Versions
 
 /** What Fonte reads from a downloaded APK. [current] and [lineage] are certificate digests ([Packages.current]). */
 class Archive(
@@ -51,9 +52,19 @@ object Gate {
             return Decision.Refuse("Refused: the APK is not in the signed ${kind.label} index")
         }
         // Same version (or older): nothing to install.
-        if (installed != null && archive.versionCode <= installed.versionCode) {
+        if (installed != null && !newer(archive.versionCode, archive.versionName, installed)) {
             return Decision.UpToDate(pin ?: Packages.pin(archive.current))
         }
         return Decision.Install(Packages.pin(archive.current))
+    }
+
+    /**
+     * Is an APK with [code] and [name] newer than [installed]? The version code decides. Some projects do not raise it at
+     * each release (CloudStream 4.7.0 to 4.9.1), and Android installs an equal code: then a version name that is
+     * certainly higher is newer.
+     */
+    fun newer(code: Long, name: String, installed: Packages.Info): Boolean = when (val c = code.compareTo(installed.versionCode)) {
+        0 -> Versions.higher(name, installed.versionName)
+        else -> c > 0
     }
 }

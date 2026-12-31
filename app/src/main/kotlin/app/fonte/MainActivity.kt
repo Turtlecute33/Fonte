@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import app.fonte.source.Links
+import app.fonte.transfer.AddLink
 import app.fonte.ui.DonatePrompt
 import app.fonte.ui.nav.AppNav
 import app.fonte.ui.nav.Navigator
@@ -65,8 +65,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A link shared from another app (a browser) opens the add sheet. Only the text is read. A tap on an "Updated"
-     * notification opens the page of that app: only through the alias, because this activity is exported.
+     * A link shared from another app (a browser), or an "add" link on a web page ([AddLink]), opens the add sheet.
+     * Only the text is read, and the user must tap Add. A tap on an "Updated" notification opens the page of that
+     * app: only through the alias, because this activity is exported.
      */
     private fun take(intent: Intent?) {
         if (intent?.component?.className == Notifier.OPEN_APP) {
@@ -75,11 +76,16 @@ class MainActivity : ComponentActivity() {
             nav.go(Route.Detail(id))
             return
         }
-        if (intent?.action != Intent.ACTION_SEND) return
-        // A CharSequence: some apps share styled text, which is no String.
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(2048)?.toString() ?: return
+        // A start from the list of recent apps gives the old intent again: its link must not open a second time.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val text = when (intent.action) {
+            // A CharSequence: some apps share styled text, which is no String.
+            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(AddLink.MAX_TEXT)?.toString()
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> null
+        } ?: return
         nav.home()
-        nav.sharedLink = Links.firstUrl(text) ?: text.trim()
+        nav.request = AddLink.read(text)
     }
 
     /** Holds the system splash screen until the list is read, so that no empty list flashes. */

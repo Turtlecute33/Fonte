@@ -73,6 +73,9 @@ class SourcesTest {
         assertEquals("2.4.3", pick("2.4.3", "2.4.0", "2.3.7", "2.2.11", "2.2.9", "2.28"))
         assertEquals("v0.46.0", pick("v0.46.0", "v0.45.0", "0.82.0", "0.43.0", "81", "80"))
         assertEquals("v1.1.2", pick("v1.1.2", "v1.1.1", "v1.10", "v1.0.7"))
+        // Single build numbers: NagramXF (1450 is a typing error for 1250) and SRB2.
+        assertEquals("1259", pick("1259", "1257", "1256", "1251", "1450", "1249"))
+        assertEquals("v2213-patch1", pick("v2213-patch1", "v2213", "v2292"))
     }
 
     /** Answers with the scripted status codes in turn, and keeps the headers of each request. */
@@ -115,7 +118,7 @@ class SourcesTest {
         assertTrue(error(429, "Retry-After" to "0")!!.startsWith("GitHub limit reached until"))
         // A 403 with no limit headers is a refusal, not the limit.
         assertEquals("GitHub refused the request (HTTP 403)", error(403))
-        assertEquals("GitHub refused the request (HTTP 429)", error(429))
+        assertEquals("GitHub limits the requests from your network. Try again later.", error(429))
     }
 
     /**
@@ -157,6 +160,25 @@ class SourcesTest {
             )
         }
         assertEquals("v1.10.0-rc0", (GitHub.check(app(SourceKind.GitHub, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) as Check.Found).release?.tag)
+    }
+
+    /** Navic: its only release has "beta" in the title and no flag. GitHub marks it as latest. */
+    @Test fun githubTakesTheLatestMarkAlsoInAShortList() = runTest {
+        val beta = """{"tag_name":"v1.0.0-beta01","name":"v1.0.0-beta01","prerelease":false,"assets":[{"name":"app.apk","size":1,"browser_download_url":"https://g/a.apk"}]}"""
+        var latestCode = 200
+        var requests = 0
+        val http = object : HttpGet {
+            override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Http.Response {
+                requests++
+                return if (url.endsWith("/releases/latest")) Http.Response(latestCode, url, emptyMap(), beta.toByteArray()) else Http.Response(200, url, emptyMap(), "[$beta]".toByteArray())
+            }
+        }
+        val ctx = Ctx(lazyOf(http), { null }, abis, noIndex)
+        assertEquals("v1.0.0-beta01", (GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) as Check.Found).release?.tag)
+        assertEquals(2, requests)
+        // Only flagged pre-releases: GitHub marks none as latest. No release, and no error.
+        latestCode = 404
+        assertNull((GitHub.check(app(SourceKind.GitHub, "o/r"), ctx) as Check.Found).release)
     }
 
     /** A repository with many products: the app's APK is in no release of the first page. */
@@ -208,6 +230,19 @@ class SourcesTest {
         }
     }
 
+    /** Fonte stores the tag and shows it: with 500,000 characters the app hung at each start. */
+    @Test fun aVeryLongTagIsRefused() = runTest {
+        suspend fun check(tag: String): Any? {
+            val http = object : HttpGet {
+                override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int) =
+                    Http.Response(200, url, emptyMap(), """[{"tag_name":"$tag","assets":[{"name":"a.apk","browser_download_url":"https://g/a.apk"}]}]""".toByteArray())
+            }
+            return runCatching { (Sources.check(app(SourceKind.Forgejo, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) as Check.Found).release?.tag }.getOrElse { it.message }
+        }
+        assertEquals("v1.2.3", check("v1.2.3"))
+        assertEquals("The version name of the release is too long", check("v" + "1".repeat(200)))
+    }
+
     @Test fun fdroidRepoPicksTheHighestCodeForThisDevice() {
         val sha = "e".repeat(64)
         fun v(code: Long, abis: List<String>, beta: Boolean = false) = RepoIndex.Version("1.$code", code, "/app_$code.apk", sha, 5, 7L, abis, beta, 0)
@@ -237,6 +272,15 @@ class SourcesTest {
         // A project that publishes only betas with no flag still gives its newest release.
         body = "[${release("v2.0", "2.0 beta 2")},${release("v1.9", "2.0 beta 1")}]"
         assertEquals("v2.0", (Forgejo.check(app(SourceKind.Forgejo, "o/r"), ctx) as Check.Found).release?.tag)
+    }
+
+    /** The parsers of both hosts use the title rule of Versions.isPre. */
+    @Test fun aChannelWordInASentenceIsNoPreRelease() {
+        fun json(title: String) = """[{"tag_name":"v2.1.5","name":"$title","prerelease":false,"assets":[]}]"""
+        for ((title, pre) in listOf("v2.1.5 - Swipe media preview" to false, "v2.1.5 - Out of beta" to false, "2.1.5 beta 1" to true, "Nightly v2.1.5" to true)) {
+            assertEquals(pre, GitHub.parse(json(title)).single().prerelease, title)
+            assertEquals(pre, Forgejo.parse(json(title)).single().prerelease, title)
+        }
     }
 
     @Test fun forgejo() {

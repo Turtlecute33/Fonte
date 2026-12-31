@@ -93,9 +93,12 @@ object Links {
         return Parsed.Known(Source(kind, host, "$owner/$name"))
     }
 
-    /** GitLab paths have groups and subgroups; the project path ends at the "-" segment. */
+    /**
+     * GitLab paths have groups and subgroups; the project path ends at the "-" segment, or at "tree" in the old links
+     * that F-Droid shows. GitLab lets no project have that name; a user or a group can have it.
+     */
     fun gitlab(host: String, segments: List<String>): Parsed.Known? {
-        val path = segments.takeWhile { it != "-" }.map { it.removeSuffix(".git") }
+        val path = segments.withIndex().takeWhile { (i, s) -> s != "-" && (i < 2 || s != "tree") }.map { it.value }.map { it.removeSuffix(".git") }
         if (path.size < 2 || path.any { !NAME.matches(it) }) return null
         return Parsed.Known(Source(SourceKind.GitLab, host, path.joinToString("/")))
     }

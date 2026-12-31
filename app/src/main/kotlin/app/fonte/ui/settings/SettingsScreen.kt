@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -94,7 +95,7 @@ fun SettingsScreen(nav: Navigator) {
             val text = importFile(context, uri, app)
             // An import here is the only way to add apps that did not ask before.
             if (app.store.apps.size > before && app.store.settings.background) askNotifications()
-            snackbar.showSnackbar(text)
+            snackbar.showSnackbar(text, duration = SnackbarDuration.Long)
         }
     }
 

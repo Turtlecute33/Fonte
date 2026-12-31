@@ -53,6 +53,7 @@ data class Raw(
 object Sources {
     /** Releases per request: one request covers repositories that publish other files between APK releases. */
     const val PAGE = 10
+    private const val MAX_TAG = 200
 
     fun api(kind: SourceKind): SourceApi = when (kind) {
         SourceKind.GitHub -> GitHub
@@ -66,9 +67,12 @@ object Sources {
      * Checks [app] at its source. Platform org.json has no depth limit and needs many times the size of the answer in
      * memory: a deeply nested answer from a self-hosted server overflows the stack, and a wide one fills the heap.
      * Both errors become a parser error, so that the callers show it on the entry and the process stays.
+     * A very long tag is refused: Fonte stores it, and the layout of its text would stop the app at each start.
      */
     suspend fun check(app: TrackedApp, ctx: Ctx): Check = try {
-        api(app.source.kind).check(app, ctx)
+        api(app.source.kind).check(app, ctx).also {
+            if (it is Check.Found && it.release != null && it.release.tag.length > MAX_TAG) throw IOException("The version name of the release is too long")
+        }
     } catch (_: VirtualMachineError) {
         throw JSONException("Nested too deep or too large")
     }
@@ -140,7 +144,9 @@ object Sources {
         when (r.code) {
             404 -> "Not found on $source"
             401 -> "$source needs a sign-in, which Fonte does not support"
-            403, 429 -> "$source refused the request (HTTP ${r.code})"
+            403 -> "$source refused the request (HTTP 403)"
+            // No time: gitlab.com says one hour, and works again after some minutes.
+            429 -> "$source limits the requests from your network. Try again later."
             in 500..599 -> "$source is unavailable (HTTP ${r.code})"
             else -> "$source answered HTTP ${r.code}"
         },

@@ -47,7 +47,8 @@ class Packages(context: Context) {
     /** Time of the last [refresh] of all tracked packages. */
     @Volatile private var refreshedAt = 0L
 
-    /** Reads [pkgs] again. Off the main thread. */
+    /** Reads [pkgs] again. Off the main thread. One lock with the refresh of one package: its newer result must stay. */
+    @Synchronized
     fun refresh(pkgs: Collection<String>) {
         val now = System.currentTimeMillis()
         _installed.value = pkgs.mapNotNull(::info).associateBy { it.pkg }
@@ -60,6 +61,7 @@ class Packages(context: Context) {
     }
 
     /** Reads one package again (after an install or a package broadcast). Off the main thread. */
+    @Synchronized
     fun refresh(pkg: String): Info? {
         val info = info(pkg)
         _installed.update { if (info != null) it + (pkg to info) else it - pkg }

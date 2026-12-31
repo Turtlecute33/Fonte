@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class LibraryTest {
     private fun app(kind: SourceKind, checkedAt: Long) = Source(kind, "host", "o/r").let { TrackedApp(it.id, it, "x", checkedAt = checkedAt) }
 
-    @Test fun foregroundSkipsOnlyFreshGitHubAppsWithoutToken() {
+    @Test fun foregroundSkipsOnlyFreshAppsOfHostsWithALowLimit() {
         val now = 10 * 3600_000L
         val fresh = now - 40 * 60_000L
         val stale = now - 61 * 60_000L
@@ -25,6 +25,10 @@ class LibraryTest {
         assertFalse(Library.skipOnForeground(app(SourceKind.GitHub, fresh), hasToken = true, now))
         assertFalse(Library.skipOnForeground(app(SourceKind.GitLab, fresh), hasToken = false, now))
         assertFalse(Library.skipOnForeground(app(SourceKind.FDroid, fresh), hasToken = false, now))
+        // gitlab.com also allows 60 requests an hour. The GitHub token does not change that; another GitLab host has no such rule.
+        val gitlab = Source(SourceKind.GitLab, "gitlab.com", "o/r").let { TrackedApp(it.id, it, "x", checkedAt = fresh) }
+        assertTrue(Library.skipOnForeground(gitlab, hasToken = true, now))
+        assertFalse(Library.skipOnForeground(gitlab.copy(checkedAt = stale), hasToken = true, now))
         // A failed check is not fresh. "No APK" is the result of a good check.
         assertFalse(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = "GitHub limit reached"), hasToken = false, now))
         assertTrue(Library.skipOnForeground(app(SourceKind.GitHub, fresh).copy(error = Library.noApk(app(SourceKind.GitHub, fresh))), hasToken = false, now))

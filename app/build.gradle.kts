@@ -1,5 +1,6 @@
 import com.android.build.api.variant.SigningConfigInfo
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -26,8 +27,8 @@ android {
         applicationId = "app.fonte"
         minSdk = 35
         targetSdk = 37
-        versionCode = 22
-        versionName = "0.1.21"
+        versionCode = 24
+        versionName = "0.1.23"
     }
 
     buildTypes {
@@ -86,12 +87,37 @@ android {
     }
 }
 
+/**
+ * Puts the baseline profile of the libraries where Android reads it at each install (assets/art-profile, Android 15+).
+ * The plugin writes it only to assets/dexopt, which profileinstaller reads after the first start, and to a .dm file,
+ * which only adb and Play install. Without this copy, a new or updated Fonte runs with no compiled code until the next
+ * idle maintenance of the phone. (GrapheneOS compiles all code at the install.)
+ */
+abstract class EmbedArtProfile : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val compiled: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun embed() {
+        // A path of the plugin, not a public one: when it changes, singleFile stops the build.
+        val dm = compiled.asFileTree.matching { include("0/.dm") }.singleFile
+        val profile = ZipFile(dm).use { zip -> zip.getInputStream(zip.getEntry("primary.prof")).readBytes() }
+        assets.file("art-profile/baseline.prof").get().asFile.apply { parentFile.mkdirs() }.writeBytes(profile)
+    }
+}
+
 // No native code in the release APK. The only library with some is androidx.graphics.path (its PathIterator). Its
 // classes load the library on each Android version. The library's own rule keeps those with native methods in the
 // APK, but nothing calls them while R8 removes PathIteratorApi34Impl, the only way to them on this minSdk: a rule in
 // proguard-rules.pro stops the release build if that class stays.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
+        val embed = tasks.register<EmbedArtProfile>("embedReleaseArtProfile") { compiled.from(tasks.named("compileReleaseArtProfile")) }
+        variant.sources.assets?.addGeneratedSourceDirectory(embed, EmbedArtProfile::assets)
         variant.packaging.jniLibs.excludes.add("lib/*/libandroidx.graphics.path.so")
         // Without a release key, the release APK stays unsigned. Local values only in the lambda, so that
         // the configuration cache can store it without the build script.

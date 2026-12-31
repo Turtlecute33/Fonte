@@ -115,7 +115,8 @@ fun GroupItem(
             modifier = outer.semantics { role = Role.Switch },
         ) { content() }
         onClick != null -> Surface(onClick = onClick, shape = shape, color = color, modifier = outer) { content() }
-        else -> Surface(shape = shape, color = color, modifier = outer) { content() }
+        // One TalkBack stop for a title and its value; buttons inside stay separate stops.
+        else -> Surface(shape = shape, color = color, modifier = outer.semantics(mergeDescendants = true) {}) { content() }
     }
 }
 
@@ -218,7 +219,9 @@ fun TaskIndicator(task: Installer.Task, size: Dp = 36.dp) {
 fun taskText(context: Context, task: Installer.Task): String = when (task) {
     is Installer.Task.Downloading ->
         if (task.total > 0) "Downloading ${(task.done * 100 / task.total).coerceIn(0, 100)}% of ${size(context, task.total)}"
-        else "Downloading ${size(context, task.done)}"
+        else if (task.done > 0) "Downloading ${size(context, task.done)}"
+        // At most three downloads run at one time ("Update all").
+        else "Waiting to download"
     is Installer.Task.Checking ->
         if (task.total > 0) "Checking the ${task.repo} index ${(task.done * 100 / task.total).coerceIn(0, 100)}%"
         else "Checking the ${task.repo} index"

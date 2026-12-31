@@ -30,6 +30,12 @@ class LinksTest {
     @Test fun gitlabWithSubgroups() {
         assertEquals(Source(SourceKind.GitLab, "gitlab.com", "AuroraOSS/AuroraStore"), known("https://gitlab.com/AuroraOSS/AuroraStore/-/releases"))
         assertEquals(Source(SourceKind.GitLab, "gitlab.com", "a/b/c"), known("https://gitlab.com/a/b/c"))
+        assertEquals(Source(SourceKind.GitLab, "gitlab.com", "a/b/c"), known("https://gitlab.com/a/b/c/-/tree/main"))
+        // The "Source Code" link of an app page on f-droid.org.
+        assertEquals(Source(SourceKind.GitLab, "gitlab.com", "juanitobananas/wave-up"), known("https://gitlab.com/juanitobananas/wave-up/tree/HEAD"))
+        // A user or a group can have the name "tree".
+        assertEquals(Source(SourceKind.GitLab, "gitlab.com", "tree/app"), known("https://gitlab.com/tree/app"))
+        assertEquals(Source(SourceKind.GitLab, "gitlab.com", "group/tree/app"), known("https://gitlab.com/group/tree/app"))
         assertEquals(Source(SourceKind.GitLab, "git.example.org", "team/app"), known("https://git.example.org/team/app", SourceKind.GitLab))
     }
 

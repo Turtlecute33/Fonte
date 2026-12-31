@@ -18,13 +18,14 @@ import java.util.Date
  * until the user replaces it.
  * GitHub publishes a SHA-256 digest for each asset; the download is checked against it.
  * A repository can publish more pre-releases than [Sources.PAGE] between two stable releases (Brave: nightly and beta
- * builds). When the page holds only pre-releases and the app takes none, the release that GitHub marks as latest
- * (never a draft or a pre-release) comes from one more request. When a full page has no APK for the app (a repository
- * with many products), one more request reads the newest 30 releases.
+ * builds), and a new project can have only betas with no flag. When the list holds only pre-releases and the app
+ * takes none, the release that GitHub marks as latest (never a draft or a flagged pre-release) comes from one more
+ * request. When a full page has no APK for the app (a repository with many products), one more request reads the
+ * newest 30 releases.
  * An organization can refuse a good token by policy (403, also for its public repositories): such a repository is
  * read with no token, and the token stays in use for the others.
- * A release whose title names a pre-release channel is a pre-release also without the flag: Brave does not mark all
- * of its "Nightly" releases.
+ * A release whose title names a pre-release channel next to the version ([Versions.isPre]) is a pre-release also
+ * without the flag: Brave does not mark all of its "Nightly" releases.
  */
 object GitHub : SourceApi {
     @Volatile private var blockedUntil = 0L
@@ -59,7 +60,7 @@ object GitHub : SourceApi {
         }
         val raws = parse(r.text)
         var release = Sources.pick(raws, app, ctx.abis)
-        if (release == null && !app.prerelease && raws.size >= Sources.PAGE && raws.all { it.prerelease }) {
+        if (release == null && !app.prerelease && raws.isNotEmpty() && raws.all { it.prerelease }) {
             val latest = releases(app, ctx, token, LATEST)
             // 404: the repository has no stable release. GitHub never marks a release with the pre-release flag as
             // latest. For this one answer the mark of the project wins over a title that names a pre-release channel:
@@ -127,7 +128,7 @@ object GitHub : SourceApi {
         val assets = o.optJSONArray("assets") ?: JSONArray()
         return Raw(
             tag = o.getString("tag_name"),
-            prerelease = o.optBoolean("prerelease") || Versions.isPre(o.optString("name")),
+            prerelease = o.optBoolean("prerelease") || Versions.isPre(o.getString("tag_name"), o.optString("name")),
             date = Sources.date(o.optString("published_at")),
             notes = o.str("body").orEmpty(),
             page = o.optString("html_url").ifEmpty { null },

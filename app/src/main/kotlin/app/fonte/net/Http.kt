@@ -327,11 +327,21 @@ class Http(private val context: Context) : HttpGet {
                 NetworkException.ERROR_CONNECTION_RESET, NetworkException.ERROR_CONNECTION_CLOSED -> "Connection lost"
                 NetworkException.ERROR_NETWORK_CHANGED -> "The network changed"
                 NetworkException.ERROR_ADDRESS_UNREACHABLE -> "Server unreachable"
-                // Android 17: Fonte does not ask for the local network permission (README Privacy). The engine has
-                // no code for this error, only the text.
-                else -> if (e.message?.contains("ERR_LOCAL_NETWORK_PERMISSION_MISSING") == true) "Android blocks Fonte on the local network" else e.message ?: "Network error"
+                // The engine has no code for the other errors, only the text.
+                else -> other(e.message)
             }
             return IOException(text, e)
+        }
+
+        private val NET_ERROR = Regex("""net::(ERR_\w+)""")
+
+        /** "Exception in CronetUrlRequest: net::ERR_CONNECTION_ABORTED, ErrorCode=11, …" → only the name of the error. */
+        internal fun other(message: String?): String = when (val name = message?.let(NET_ERROR::find)?.groupValues?.get(1)) {
+            null -> "Network error"
+            // Android 17: Fonte does not ask for the local network permission (README Privacy).
+            "ERR_LOCAL_NETWORK_PERMISSION_MISSING" -> "Android blocks Fonte on the local network"
+            "ERR_CONNECTION_ABORTED" -> "Connection lost"
+            else -> "Network error ($name)"
         }
     }
 }

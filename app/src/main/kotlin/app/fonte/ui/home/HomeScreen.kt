@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -68,8 +69,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,6 +81,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fonte.Library
 import app.fonte.Row
 import app.fonte.app
+import app.fonte.source.Links
+import app.fonte.transfer.AddLink
 import app.fonte.ui.AppIcon
 import app.fonte.ui.GroupItem
 import app.fonte.ui.IMPORT_TYPES
@@ -91,6 +96,8 @@ import app.fonte.ui.nav.Navigator
 import app.fonte.ui.nav.Route
 import app.fonte.ui.taskText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -104,20 +111,23 @@ fun HomeScreen(nav: Navigator) {
     val haptic = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var addLink by rememberSaveable { mutableStateOf("") }
+    var request by rememberSaveable(stateSaver = RequestSaver) { mutableStateOf(AddLink.NONE) }
     var canInstall by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
         canInstall = context.packageManager.canRequestPackageInstalls()
         onPauseOrDispose {}
     }
-    LaunchedEffect(nav.sharedLink) {
-        nav.sharedLink?.let {
-            addLink = it
-            adding = true
-            nav.sharedLink = null
-        }
+    LaunchedEffect(nav.request) {
+        val asked = nav.request ?: return@LaunchedEffect
+        app.ready.first { it }
+        // An app that is in the list already: its page, where the user can install or update it.
+        val known = (Links.parse(asked.link) as? Links.Parsed.Known)?.source?.id?.takeIf { app.store.app(it) != null }
+        request = if (known == null) asked else AddLink.NONE
+        adding = known == null
+        known?.let { nav.go(Route.Detail(it)) }
+        nav.request = null
     }
-    LaunchedEffect(Unit) { app.installer.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { app.installer.messages.collectLatest { snackbar.showSnackbar(it) } }
 
     /** Apps that the user added: Fonte's own entry does not count. */
     fun added() = app.store.apps.count { !Library.isSelf(it) }
@@ -140,7 +150,7 @@ fun HomeScreen(nav: Navigator) {
             val text = importFile(context, uri, app)
             // Before the message: it holds this coroutine for some seconds, and a tap on another screen ends it.
             if (first && added() > 0) askNotifications()
-            snackbar.showSnackbar(text)
+            snackbar.showSnackbar(text, duration = SnackbarDuration.Long)
         }
     }
 
@@ -172,7 +182,9 @@ fun HomeScreen(nav: Navigator) {
                             else -> if (rows.size == 1) "1 app" else "${rows.size} apps"
                         },
                         // Pull to refresh is only a gesture: TalkBack and Switch Access get the same check as an action.
+                        // TalkBack reads the new text, so that the action has an answer.
                         modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
                             if (!checking) customActions = listOf(
                                 CustomAccessibilityAction("Check for updates") { whenOnline { app.scope.launch { app.library.checkAll() } }; true },
                             )
@@ -243,14 +255,14 @@ fun HomeScreen(nav: Navigator) {
 
     if (adding) {
         AddSheet(
-            initial = addLink,
+            initial = request,
             onDismiss = {
                 adding = false
-                addLink = ""
+                request = AddLink.NONE
             },
             onAdded = { added ->
                 adding = false
-                addLink = ""
+                request = AddLink.NONE
                 scope.launch {
                     if (added() == 1) askNotifications()
                     if (withContext(Dispatchers.IO) { added.packageName?.let(app.packages::info) } == null) {

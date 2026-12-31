@@ -50,6 +50,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- An "add" link behind a button on a web page: fonte://add/<link> (docs/add-link.md). Any page can
+                 send one. Fonte reads only its text and fills the add sheet: the user must tap Add. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fonte" />
+                <data android:host="add" />
+            </intent-filter>
+            <!-- The same for the links of Obtainium, so that a "Get it on Obtainium" button also works with Fonte:
+                 obtainium://add/<link>, and obtainium://app/<json> or apps/<json> with the configuration of an app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="obtainium" />
+                <data android:host="add" />
+                <data android:host="app" />
+                <data android:host="apps" />
+            </intent-filter>
         </activity>
 
         <!-- Internal entry for a tap on an "Updated" notification: opens the page of that app. Not exported, so

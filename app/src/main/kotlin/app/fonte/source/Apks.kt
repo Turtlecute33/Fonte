@@ -5,7 +5,8 @@ import app.fonte.data.Asset
 /**
  * Picks the APKs of a release that fit this device: the user's filter first, then the name. A name that names only
  * ABIs this device cannot run is out. The device's main ABI ranks first, then universal builds, then other ABIs
- * the device runs; debug builds, and builds that are unsigned or signed with a test key, rank last.
+ * the device runs. Builds for another kind of device or from a test channel rank after the normal build; debug builds,
+ * and builds that are unsigned or signed with a test key, rank last.
  */
 object Apks {
     private val ABI_WORDS = listOf(
@@ -18,6 +19,12 @@ object Apks {
     private val UNIVERSAL = Regex("(?<![a-z0-9])(universal|all|fat|noarch)(?![a-z0-9])")
     /** Not for release. "unsigned-signed" is the signed copy of an unsigned build. */
     private val DEBUG = Regex("(?<![a-z0-9])(debug|testkey|unsigned(?![-_.]signed))(?![a-z0-9])")
+
+    /**
+     * For a car, a watch, a TV or an old device, or from a test channel. Such a build often has the package and the key
+     * of the normal one, and comes first by name: EVMap would get its car build as an update ("beta32": with a number).
+     */
+    private val SPECIAL = Regex("(?<![a-z0-9])(beta|preview|spoofed|legacy|automotive|wear|watch|tv)\\d*(?![a-z0-9])")
 
     /** The ABIs a file name names. Longer names win first, so "x86_64" does not count as "x86". */
     fun abisIn(fileName: String): Set<String> {
@@ -51,7 +58,8 @@ object Apks {
             named.any { it in abis } -> 10
             else -> return null
         }
-        if (DEBUG.containsMatchIn(name.lowercase())) score -= 15
+        if (DEBUG.containsMatchIn(name.lowercase())) score -= 40 // below each other build
+        if (SPECIAL.containsMatchIn(name.lowercase())) score -= 12
         return score
     }
 

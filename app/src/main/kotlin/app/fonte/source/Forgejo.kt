@@ -9,8 +9,8 @@ import org.json.JSONArray
  * Forgejo and Gitea releases API (Codeberg and self-hosted). The server sends the download URL of each asset; it can
  * be on another https host, and the download goes to that host (README Privacy).
  * With pre-releases off, the request asks for no pre-releases, so that many of them cannot push the stable release
- * out of the list. A release whose title names a pre-release channel is a pre-release also without the flag, as on
- * GitHub. Some projects publish only such releases: when nothing else is left, the flag alone decides.
+ * out of the list. A release whose title names a pre-release channel next to the version is a pre-release also
+ * without the flag, as on GitHub. Some projects publish only such releases: when nothing else is left, the flag alone decides.
  */
 object Forgejo : SourceApi {
     override suspend fun check(app: TrackedApp, ctx: Ctx): Check {
@@ -36,7 +36,7 @@ object Forgejo : SourceApi {
             val assets = o.optJSONArray("assets") ?: JSONArray()
             Raw(
                 tag = o.getString("tag_name"),
-                prerelease = o.optBoolean("prerelease") || titles && Versions.isPre(o.optString("name")),
+                prerelease = o.optBoolean("prerelease") || titles && Versions.isPre(o.getString("tag_name"), o.optString("name")),
                 date = Sources.date(o.optString("published_at")),
                 notes = o.str("body").orEmpty(),
                 page = o.optString("html_url").ifEmpty { null },

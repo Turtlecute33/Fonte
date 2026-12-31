@@ -63,13 +63,14 @@ object Versions {
     fun higher(a: String, b: String): Boolean = numbers(a) != null && numbers(b) != null && compare(a, b) > 0
 
     /**
-     * True when the two tags have the same text before the version and the same count of numbers in it ("v1.9.5" and
-     * "v2.0.1"). Then they come from one numbering scheme, and [higher] can order them.
+     * True when the two tags have the same text before the version and the same count of numbers in it, two or more
+     * ("v1.9.5" and "v2.0.1"). Then they come from one numbering scheme, and [higher] can order them. A single build
+     * number has no older branch: a higher one that is older is a typing error ("1450" for "1250", NagramXF).
      */
     fun sameShape(a: String, b: String): Boolean {
         val ma = number(a) ?: return false
         val mb = number(b) ?: return false
-        return a.substring(0, ma.range.first) == b.substring(0, mb.range.first) && parts(ma.value).size == parts(mb.value).size
+        return a.substring(0, ma.range.first) == b.substring(0, mb.range.first) && parts(ma.value).size.let { it > 1 && it == parts(mb.value).size }
     }
 
     /**
@@ -83,6 +84,23 @@ object Versions {
 
     /** True when [s] names a pre-release channel as a full word ("beta2", "rc.1"); "Preferences" and "Devices" do not. */
     fun isPre(s: String) = PRE.containsMatchIn(s)
+
+    /** The text after a version that names a channel: "-rc1", " beta 2", " [Beta]", " (35131) alpha". */
+    private val BEHIND = Regex("""(?i)^(?: ?\(\d+\))?[^\p{L}\d]{0,4}(?:$WORDS)(?![a-z])""")
+
+    /**
+     * True when the release [title] names a pre-release channel in front of the version or directly behind it, or when
+     * the [tag] names one too. A title is free text: "v1.0.0 - Out of beta" is a stable release. Only its start is read:
+     * a hostile title stays fast.
+     */
+    fun isPre(tag: String, title: String): Boolean {
+        val t = title.take(MAX_TITLE)
+        if (!isPre(t)) return false
+        val version = number(t)?.range ?: return true
+        return isPre(tag) || isPre(t.substring(0, version.first)) || BEHIND.containsMatchIn(t.substring(version.last + 1))
+    }
+
+    private const val MAX_TITLE = 200
 
     /** The place of the pre-release channel of [s] in the usual order, or null for a channel with no fixed place ("nightly"). */
     private fun channel(s: String): Int? = when (PRE.find(s)?.value?.lowercase()) {

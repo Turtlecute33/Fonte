@@ -19,6 +19,9 @@ import app.fonte.install.Installer
 class Notifier(private val context: Context) {
     private val nm = context.getSystemService(NotificationManager::class.java)
 
+    /** False when the user turned the notifications of Fonte off, or did not allow them. */
+    val enabled: Boolean get() = nm.areNotificationsEnabled()
+
     /** Creates the channels. Once per process start, off the main thread. */
     fun setUp() {
         nm.createNotificationChannels(
@@ -118,7 +121,7 @@ class Notifier(private val context: Context) {
     )
 
     private fun post(tag: String, id: Int, builder: Notification.Builder) {
-        if (nm.areNotificationsEnabled()) nm.notify(tag, id, builder.build())
+        if (enabled) nm.notify(tag, id, builder.build())
     }
 
     companion object {

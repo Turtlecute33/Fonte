@@ -43,6 +43,9 @@ run on GrapheneOS with "Restrict dynamic code loading" (memory and storage) on.
   with an empty "not modified" reply when nothing changed.
 - **Updates itself**: Fonte is always in its own list and updates like the other apps.
 - **Share to add**: share a repository link from your browser to Fonte.
+- **Add buttons**: a developer can put a "Get it on Fonte" button on a web page or in a README. A
+  tap opens Fonte with the app in the add sheet. The links of Obtainium open in Fonte too. See
+  [Add button](#add-button).
 - **Import and export**: the Obtainium export (any version), and Fonte's own list with the pinned
   certificates.
 - **Material 3 Expressive**: your wallpaper colours, light and dark.
@@ -82,6 +85,11 @@ And also:
   each download of a GitHub app: GitHub links them to your account. A redirect to another host drops it. The token
   screen blocks screenshots.
 - **Release notes are plain text**. Fonte shows no HTML, and opens only https web pages.
+- **Add links** (`fonte://add/…` and the links of Obtainium) only fill the add sheet. Each web page
+  can send one, so Fonte reads only its text, and adds nothing until you tap Add. The sheet tells
+  you that the link comes from outside, and shows the source that Fonte reads from it: check it. The
+  Add button is off for one second, and a link with characters that do not show is refused. A link
+  cannot set the name of an app and cannot pin a certificate.
 - **Memory tagging** (MTE) in sync mode, when the system has it on, for example GrapheneOS on
   Pixel 8 and later. The stock Pixel system usually has it off.
 
@@ -95,7 +103,8 @@ And also:
   GitLab, Forgejo or Gitea. An import makes no probe, but Fonte checks each imported source at
   once and then at each interval. A list can name self-hosted GitLab and Forgejo hosts.
 - Fonte also checks when you open it, if the last check is more than 30 minutes old (one hour for
-  a GitHub app when you set no token). This occurs with the background check off too.
+  a GitHub app when you set no token, and for a gitlab.com app). This occurs with the background
+  check off too.
 - On Android 17, Fonte cannot connect to a source or an APK host in the phone's own local network:
   it does not ask for that permission.
 - Hosts that Fonte connects to:
@@ -115,6 +124,10 @@ And also:
   is fast: the hosts that support HTTP/2 or HTTP/3, the alternative address that each host gave,
   and the phone's last local address. Like an ETag, a source can use it to see that two checks
   come from the same phone. This data is not in a backup.
+- An add link from a web page makes no request until you tap Add. The page behind a "Get it on
+  Fonte" button (`fonte.turtlecute.org/add/`, on GitHub Pages) is static, with no analytics
+  and no cookies. Your browser connects to it; the app does not. The link of the app is after the
+  `#`, and a browser does not send that part to the server.
 - The clipboard is read only when you tap Paste, and when you save a GitHub token: if the
   clipboard holds the token, Fonte clears it.
 - Notifications do not show on a locked phone that has a screen lock, and do not go to a watch or a
@@ -149,6 +162,34 @@ select *Install anyway*.
 
 After the first start, allow Fonte to install apps when Android asks.
 
+On phones with Google certification, Android can refuse apps of developers that are not registered
+with Google (developer verification). When you start the install and stay in Fonte, Fonte then opens
+the system screen that tells the reason and what you can do. After a refused background update, the
+app page shows the problem. GrapheneOS does not have this check.
+
+## Add button
+
+Do you publish an Android app? Put this button on your website or in your README. A visitor with
+Fonte taps it, sees your source, and taps Add.
+
+<a href="https://fonte.turtlecute.org/add/#https://github.com/Turtlecute33/Fonte"><img src="docs/badge/get-it-on-fonte.svg" alt="Get it on Fonte" height="80"></a>
+
+1. Open the [link maker](https://fonte.turtlecute.org/add/) and paste the link to your
+   repository, or write the link by hand: `https://fonte.turtlecute.org/add/#` and then your
+   link.
+2. Copy the code into your page:
+
+   ```html
+   <a href="https://fonte.turtlecute.org/add/#github.com/owner/repo"><img src="https://fonte.turtlecute.org/badge/get-it-on-fonte.svg" alt="Get it on Fonte" height="80"></a>
+   ```
+
+3. Open your page on a phone with Fonte, and tap the button.
+
+Where a custom scheme is permitted, `fonte://add/https://github.com/owner/repo` opens Fonte
+directly. A link can also turn on pre-releases and set the APK name filter. A "Get it on Obtainium"
+button (`obtainium://add/…`, `obtainium://app/…`) opens in Fonte with no change. The full format,
+the badge files and the rules are in [docs/add-link.md](docs/add-link.md).
+
 ## Build
 
 Requirements: JDK 21 and the Android SDK with platform 37. The pinned dependency checksums are for
@@ -181,11 +222,11 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
   updates, or offer an older version at a first install.
 - **GitHub, GitLab, Codeberg, Forgejo and Gitea**: the 10 newest releases in one request. Fonte takes
   the newest one with an APK for this device. An older stable release with a higher version number
-  wins over a newer stable release, when the two tags have the same form (`v1.9.5` and `v2.0.1`): a
-  fix of an older branch does not hide a newer version. Drafts
-  are skipped, and pre-releases are skipped
-  unless you turn them on. On GitHub, when all 10 are pre-releases (for example the nightly builds
-  of Brave), one more request reads the stable release that GitHub marks as latest. When all 10
+  wins over a newer stable release, when the two tags have the same form with two or more numbers
+  (`v1.9.5` and `v2.0.1`): a fix of an older branch does not hide a newer version. Drafts are
+  skipped, and pre-releases are skipped unless you turn them on. On GitHub, when all of them are
+  pre-releases (for example the nightly builds of Brave), one more request reads the release that
+  GitHub marks as latest. When all 10
   have no APK for the app (a repository with many products), one more request reads the 30 newest
   releases. On Codeberg, Forgejo and Gitea, the request asks for stable releases only, unless you
   turn pre-releases on.
@@ -193,8 +234,12 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
   compare the tags. A release that is certainly newer than the installed version name is also an
   update, because a recorded tag can be wrong. Before that, Fonte compares the version name with
   the tag.
+- When a release has more than one APK for this device, a build for a car, a watch, a TV or an old
+  device, or from a test channel, comes after the normal build. Fonte reads this from the file name.
+  When the first APK has another package name than your app, Fonte tries the next one (three at most).
 - If the downloaded APK has the version that is installed already, Fonte installs nothing and
-  only remembers the release.
+  only remembers the release. Some projects do not raise the version code at each release: when the
+  code is equal and the version name is certainly higher, Fonte installs the APK.
 
 </details>
 
@@ -205,7 +250,8 @@ Release builds are signed with the key that `scripts/make-release-key.sh` makes;
 - `app/src/main/kotlin/app/fonte/source`: link parser, sources, APK choice, version compare.
 - `app/src/main/kotlin/app/fonte/install`: download, checks, install sessions, installed packages.
 - `app/src/main/kotlin/app/fonte/work`: periodic job and notifications.
-- `app/src/main/kotlin/app/fonte/transfer`: Obtainium and Fonte import and export.
+- `app/src/main/kotlin/app/fonte/transfer`: Obtainium and Fonte import and export, and the add links.
+- `docs/add`, `docs/badge`: the web page behind an add button, and the badge.
 - `app/src/main/kotlin/app/fonte/ui`: theme, shared components, navigation and screens.
 
 </details>
@@ -219,7 +265,7 @@ Run the JVM tests, lint and the two builds:
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 ```
 
-The tests cover the link parser, the APK choice, the version compare, the parsers of all
+The tests cover the link parser, the add links, the APK choice, the version compare, the parsers of all
 sources, the import formats, the store, the certificate pins, the install gates, the signatures
 of the repo indexes, the redirect rule for the token and the GitHub limit. The index reader uses
 the Android JSON reader, so the JVM tests do not cover it; the emulator steps below do.
