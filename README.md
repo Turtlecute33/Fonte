@@ -145,7 +145,8 @@ SDK. The app connects to no server of its developer.
 
 ## Download
 
-Get the APK from [Releases](https://github.com/Turtlecute33/Fonte/releases).
+Get the APK from [Releases](https://github.com/Turtlecute33/Fonte/releases) or from
+[Zapstore](https://zapstore.dev/apps/app.fonte).
 Report problems in [Issues](https://github.com/Turtlecute33/Fonte/issues).
 
 Before you install, check the signing certificate. Its SHA-256 fingerprint is:
@@ -180,4 +181,5 @@ Jetpack Compose and Kotlin coroutines (Apache-2.0), and Material Symbols icons (
 ---
 
 <sub>Fonte is an independent project. It is not affiliated with Obtainium, F-Droid, IzzyOnDroid,
-the Guardian Project, GitHub, GitLab or Codeberg.</sub>
+the Guardian Project, GitHub, GitLab or Codeberg. More open-source apps by Turtlecute:
+<a href="https://apps.turtlecute.org">apps.turtlecute.org</a>.</sub>
